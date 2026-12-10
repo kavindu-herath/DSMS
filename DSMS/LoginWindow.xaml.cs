@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using DSMS.Database;
 
 namespace DSMS
 {
@@ -258,6 +259,38 @@ namespace DSMS
             SetTrafficLight("Yellow");
 
             // MySQL authentication will be added later.
+        }
+        private void TestDatabaseConnection()
+        {
+            try
+            {
+                DatabaseConnection db = new DatabaseConnection();
+
+                using (var connection = db.GetConnection())
+                {
+                    connection.Open();
+
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = "SELECT COUNT(*) FROM users";
+                        command.ExecuteScalar();
+                    }
+
+                    MessageBox.Show(
+                        "Database Connected Successfully!",
+                        "DSMS",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    "Database Connection Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
     }
 }
