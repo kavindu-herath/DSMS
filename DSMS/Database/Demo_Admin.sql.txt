@@ -1,0 +1,13 @@
+﻿-- Local development only. Run after DSMS_schema.sql.
+-- Creates a demo admin on a fresh database; does not reset existing users.
+-- Demo username: admin; password: 123. Never use in production.
+USE driving_school_db;
+
+INSERT INTO users (full_name, username, password_hash, role, instructor_id, status)
+SELECT 'System Administrator', 'admin',
+       '$2a$12$vkPltTMLqzc7jIYWr6rTE.7SnewybuBU5ykfTQzdUwgaADOW7P66.',
+       'Admin', NULL, 'Active'
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'admin');
+
+SELECT user_id, full_name, username, role, status
+FROM users WHERE username = 'admin';
