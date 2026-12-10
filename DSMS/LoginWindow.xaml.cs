@@ -5,6 +5,9 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using DSMS.Database;
+using DSMS.Models;
+using DSMS.Services;
+using DSMS.Helpers;
 
 namespace DSMS
 {
@@ -210,55 +213,70 @@ namespace DSMS
         }
 
         // Sign In button
-        private void Login_Click(
-            object sender, RoutedEventArgs e)
+        private void Login_Click(object sender, RoutedEventArgs e)
         {
-            string username =
-                txtUsername.Text.Trim();
+            string username = txtUsername.Text.Trim();
+            string password = GetPassword();
 
-            string password =
-                GetPassword();
-
-            // Validate username
+            // Username Validation
             if (string.IsNullOrWhiteSpace(username))
             {
-                ShowError(
-                    "Please enter your username.");
-
+                ShowError("Please enter your username.");
                 txtUsername.Focus();
-
                 return;
             }
 
-            // Validate password
-            if (string.IsNullOrWhiteSpace(password))
+            // Password Validation
+            if (string.IsNullOrEmpty(password))
             {
-                ShowError(
-                    "Please enter your password.");
-
-                if (isPasswordVisible)
-                {
-                    txtVisiblePassword.Focus();
-                }
-                else
-                {
-                    txtPassword.Focus();
-                }
-
+                ShowError("Please enter your password.");
                 return;
             }
 
-            // Temporary UI testing message
-            txtError.Foreground =
-                new SolidColorBrush(
-                    Color.FromRgb(250, 204, 21));
+            try
+            {
+                UserService userService = new UserService();
 
-            txtError.Text =
-                "Input validation successful.";
+                User user = userService.Authenticate(
+                    username,
+                    password);
 
-            SetTrafficLight("Yellow");
+                if (user == null)
+                {
+                    ShowError(
+                        "Invalid username or password, or inactive account.");
 
-            // MySQL authentication will be added later.
+                    return;
+                }
+
+                // Create the login session
+                Session.Login(user);
+
+                // Green traffic light
+                SetTrafficLight("Green");
+
+                txtError.Text = "";
+
+                // Open MainWindow
+                MainWindow mainWindow = new MainWindow();
+
+                mainWindow.Title =
+                    "DSMS - " + user.GetRole();
+
+                Application.Current.MainWindow = mainWindow;
+
+                mainWindow.Show();
+
+                // Close Login Window
+                this.Close();
+            }
+            catch (Exception)
+            {
+                Session.Logout();
+
+                ShowError(
+                    "Login failed. Please check the database connection.");
+            }
         }
         private void TestDatabaseConnection()
         {
