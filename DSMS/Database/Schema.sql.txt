@@ -1,0 +1,38 @@
+﻿-- DSMS - Initial database schema (MySQL 8.0.16+)
+CREATE DATABASE IF NOT EXISTS driving_school_db
+CHARACTER SET utf8mb4;
+
+USE driving_school_db;
+
+CREATE TABLE IF NOT EXISTS instructors (
+    instructor_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    nic VARCHAR(12) NOT NULL UNIQUE,
+    phone VARCHAR(15) NOT NULL,
+    address VARCHAR(255),
+    license_number VARCHAR(30) NOT NULL UNIQUE,
+    vehicle_category VARCHAR(30) NOT NULL,
+    qualifications VARCHAR(255),
+    working_days VARCHAR(50),
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active'
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role ENUM('Admin', 'Receptionist', 'Instructor') NOT NULL,
+    instructor_id INT UNIQUE,
+    status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (instructor_id) REFERENCES instructors(instructor_id),
+    CHECK (
+        (role = 'Instructor' AND instructor_id IS NOT NULL)
+        OR (role IN ('Admin', 'Receptionist') AND instructor_id IS NULL)
+    )
+);
+
+SHOW TABLES;
