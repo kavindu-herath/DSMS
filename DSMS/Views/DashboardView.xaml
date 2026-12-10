@@ -1,0 +1,651 @@
+﻿<UserControl x:Class="DSMS.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI"
+             Background="White">
+
+    <UserControl.Resources>
+
+        <!-- Dashboard Statistics Card -->
+
+        <Style x:Key="MetricCard"
+               TargetType="Button">
+
+            <Setter Property="Background" Value="#F1F2F4"/>
+            <Setter Property="Foreground" Value="#25282C"/>
+            <Setter Property="MinHeight" Value="128"/>
+            <Setter Property="Margin" Value="0,0,12,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+
+                    <ControlTemplate TargetType="Button">
+
+                        <Border x:Name="CardBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="15"
+                                Padding="15">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver"
+                                     Value="True">
+
+                                <Setter TargetName="CardBorder"
+                                        Property="Effect">
+
+                                    <Setter.Value>
+
+                                        <DropShadowEffect
+                                            Color="#C2C2C2"
+                                            BlurRadius="14"
+                                            ShadowDepth="3"
+                                            Opacity="0.35"/>
+
+                                    </Setter.Value>
+
+                                </Setter>
+
+                            </Trigger>
+
+                            <Trigger Property="IsPressed"
+                                     Value="True">
+
+                                <Setter TargetName="CardBorder"
+                                        Property="Opacity"
+                                        Value="0.8"/>
+
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+
+                </Setter.Value>
+            </Setter>
+
+        </Style>
+
+
+        <!-- Quick Action Button Style -->
+
+        <Style x:Key="ActionButton"
+               TargetType="Button">
+
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="#404249"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="Margin" Value="0,0,12,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+
+                    <ControlTemplate TargetType="Button">
+
+                        <Border x:Name="ActionBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="#E4E5E8"
+                                BorderThickness="1"
+                                CornerRadius="10">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver"
+                                     Value="True">
+
+                                <Setter TargetName="ActionBorder"
+                                        Property="Background"
+                                        Value="#FFFBE2"/>
+
+                                <Setter TargetName="ActionBorder"
+                                        Property="BorderBrush"
+                                        Value="#FACC15"/>
+
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+
+                </Setter.Value>
+            </Setter>
+
+        </Style>
+
+
+        <!-- DataGrid Column Headers -->
+
+        <Style TargetType="DataGridColumnHeader">
+
+            <Setter Property="Background" Value="#F6F7F8"/>
+            <Setter Property="Foreground" Value="#858891"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="BorderThickness" Value="0"/>
+
+        </Style>
+
+
+        <!-- DataGrid Rows -->
+
+        <Style TargetType="DataGridRow">
+
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="#404249"/>
+            <Setter Property="MinHeight" Value="44"/>
+
+            <Style.Triggers>
+
+                <Trigger Property="IsMouseOver"
+                         Value="True">
+
+                    <Setter Property="Background"
+                            Value="#FFFBEA"/>
+
+                </Trigger>
+
+                <Trigger Property="IsSelected"
+                         Value="True">
+
+                    <Setter Property="Background"
+                            Value="#FFF3BF"/>
+
+                    <Setter Property="Foreground"
+                            Value="#25282C"/>
+
+                </Trigger>
+
+            </Style.Triggers>
+
+        </Style>
+
+
+        <!-- DataGrid Text Cells -->
+
+        <Style x:Key="TableCellText"
+               TargetType="TextBlock">
+
+            <Setter Property="Margin" Value="14,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming"
+                    Value="CharacterEllipsis"/>
+
+        </Style>
+
+    </UserControl.Resources>
+
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+
+        <StackPanel Margin="0,0,4,10">
+
+
+            <!-- Dashboard Heading -->
+
+            <Grid>
+
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+
+                    <TextBlock Text="Dashboard"
+                               FontSize="30"
+                               FontWeight="Bold"
+                               Foreground="#25282C"/>
+
+                    <TextBlock x:Name="txtWelcome"
+                               Text="Welcome back, Administrator."
+                               FontSize="13"
+                               Foreground="#92959D"
+                               Margin="0,6,0,0"/>
+
+                </StackPanel>
+
+                <Border Grid.Column="1"
+                        Background="#F1F2F4"
+                        CornerRadius="9"
+                        Padding="12,8"
+                        VerticalAlignment="Center">
+
+                    <StackPanel Orientation="Horizontal">
+
+                        <Ellipse Width="7"
+                                 Height="7"
+                                 Fill="#EAB308"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,7,0"/>
+
+                        <TextBlock x:Name="txtDashboardRole"
+                                   Text="Admin Workspace"
+                                   FontSize="11"
+                                   Foreground="#64676D"/>
+
+                    </StackPanel>
+
+                </Border>
+
+            </Grid>
+
+
+            <!-- Quick Overview Header -->
+
+            <Grid Margin="0,29,0,13">
+
+                <TextBlock Text="QUICK OVERVIEW"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           Foreground="#25282C"/>
+
+                <TextBlock Text="Sample data"
+                           FontSize="11"
+                           Foreground="#92959D"
+                           HorizontalAlignment="Right"/>
+
+            </Grid>
+
+
+            <!-- ============================= -->
+            <!-- STATISTICS CARDS -->
+            <!-- ============================= -->
+
+            <UniformGrid Columns="4">
+
+
+                <!-- Card 01 -->
+
+                <Button x:Name="card1"
+                        Style="{StaticResource MetricCard}"
+                        Background="#FACC15"
+                        Tag="Students"
+                        Click="Module_Click">
+
+                    <StackPanel>
+
+                        <Border Width="34"
+                                Height="34"
+                                Background="#25282C"
+                                CornerRadius="9"
+                                HorizontalAlignment="Left">
+
+                            <TextBlock x:Name="icon1"
+                                       Text="&#xE716;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="17"
+                                       Foreground="#FACC15"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <TextBlock x:Name="value1"
+                                   Text="128"
+                                   FontSize="28"
+                                   FontWeight="Bold"
+                                   Foreground="#25282C"
+                                   Margin="0,10,0,3"/>
+
+                        <TextBlock x:Name="label1"
+                                   Text="Total Students"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="#655315"
+                                   FontWeight="SemiBold"/>
+
+                    </StackPanel>
+
+                </Button>
+
+
+                <!-- Card 02 -->
+
+                <Button x:Name="card2"
+                        Style="{StaticResource MetricCard}"
+                        Tag="Instructors"
+                        Click="Module_Click">
+
+                    <StackPanel>
+
+                        <Border Width="34"
+                                Height="34"
+                                Background="White"
+                                CornerRadius="9"
+                                HorizontalAlignment="Left">
+
+                            <TextBlock x:Name="icon2"
+                                       Text="&#xE77B;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="17"
+                                       Foreground="#25282C"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <TextBlock x:Name="value2"
+                                   Text="08"
+                                   FontSize="28"
+                                   FontWeight="Bold"
+                                   Foreground="#25282C"
+                                   Margin="0,10,0,3"/>
+
+                        <TextBlock x:Name="label2"
+                                   Text="Instructors"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="#747780"/>
+
+                    </StackPanel>
+
+                </Button>
+
+
+                <!-- Card 03 -->
+
+                <Button x:Name="card3"
+                        Style="{StaticResource MetricCard}"
+                        Tag="Vehicles"
+                        Click="Module_Click">
+
+                    <StackPanel>
+
+                        <Border Width="34"
+                                Height="34"
+                                Background="White"
+                                CornerRadius="9"
+                                HorizontalAlignment="Left">
+
+                            <TextBlock x:Name="icon3"
+                                       Text="&#xE804;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="17"
+                                       Foreground="#25282C"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <TextBlock x:Name="value3"
+                                   Text="12"
+                                   FontSize="28"
+                                   FontWeight="Bold"
+                                   Foreground="#25282C"
+                                   Margin="0,10,0,3"/>
+
+                        <TextBlock x:Name="label3"
+                                   Text="Vehicles"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="#747780"/>
+
+                    </StackPanel>
+
+                </Button>
+
+
+                <!-- Card 04 -->
+
+                <Button x:Name="card4"
+                        Style="{StaticResource MetricCard}"
+                        Tag="Lesson Bookings"
+                        Margin="0"
+                        Click="Module_Click">
+
+                    <StackPanel>
+
+                        <Border Width="34"
+                                Height="34"
+                                Background="White"
+                                CornerRadius="9"
+                                HorizontalAlignment="Left">
+
+                            <TextBlock x:Name="icon4"
+                                       Text="&#xE787;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="17"
+                                       Foreground="#25282C"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <TextBlock x:Name="value4"
+                                   Text="16"
+                                   FontSize="28"
+                                   FontWeight="Bold"
+                                   Foreground="#25282C"
+                                   Margin="0,10,0,3"/>
+
+                        <TextBlock x:Name="label4"
+                                   Text="Today's Lessons"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="#747780"/>
+
+                    </StackPanel>
+
+                </Button>
+
+            </UniformGrid>
+
+
+            <!-- ============================= -->
+            <!-- QUICK ACTIONS -->
+            <!-- ============================= -->
+
+            <TextBlock Text="QUICK ACTIONS"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       Foreground="#25282C"
+                       Margin="0,29,0,13"/>
+
+            <UniformGrid Columns="3">
+
+                <Button x:Name="quick1"
+                        Style="{StaticResource ActionButton}"
+                        Content="+  Add Student"
+                        Tag="Students"
+                        Click="Module_Click"/>
+
+                <Button x:Name="quick2"
+                        Style="{StaticResource ActionButton}"
+                        Content="+  Book Lesson"
+                        Tag="Lesson Bookings"
+                        Click="Module_Click"/>
+
+                <Button x:Name="quick3"
+                        Style="{StaticResource ActionButton}"
+                        Content="+  Record Payment"
+                        Tag="Payments"
+                        Margin="0"
+                        Click="Module_Click"/>
+
+            </UniformGrid>
+
+
+            <!-- ============================= -->
+            <!-- LESSON SCHEDULE -->
+            <!-- ============================= -->
+
+            <Grid Margin="0,29,0,13">
+
+                <TextBlock Text="TODAY'S LESSON SCHEDULE"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           Foreground="#25282C"
+                           VerticalAlignment="Center"/>
+
+                <Button x:Name="btnViewAll"
+                        Content="View all &#x2192;"
+                        Tag="Lesson Bookings"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="#A17B00"
+                        FontWeight="SemiBold"
+                        FontSize="12"
+                        Cursor="Hand"
+                        HorizontalAlignment="Right"
+                        Click="Module_Click"/>
+
+            </Grid>
+
+
+            <!-- Schedule DataGrid -->
+
+            <Border BorderBrush="#E7E8EB"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="1">
+
+                <DataGrid x:Name="dgSchedule"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          CanUserDeleteRows="False"
+                          CanUserResizeRows="False"
+                          CanUserReorderColumns="False"
+                          IsReadOnly="True"
+                          HeadersVisibility="Column"
+                          Background="White"
+                          BorderThickness="0"
+                          RowHeaderWidth="0"
+                          GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#ECEEF0"
+                          SelectionMode="Single"
+                          FontSize="12">
+
+                    <DataGrid.Columns>
+
+                        <DataGridTextColumn
+                            Header="STUDENT NAME"
+                            Binding="{Binding StudentName}"
+                            ElementStyle="{StaticResource TableCellText}"
+                            Width="2*"/>
+
+                        <DataGridTextColumn
+                            Header="TIME"
+                            Binding="{Binding Time}"
+                            ElementStyle="{StaticResource TableCellText}"
+                            Width="*"/>
+
+                        <DataGridTextColumn
+                            Header="LESSON TYPE"
+                            Binding="{Binding LessonType}"
+                            ElementStyle="{StaticResource TableCellText}"
+                            Width="*"/>
+
+
+                        <!-- Colored Status -->
+
+                        <DataGridTemplateColumn
+                            Header="STATUS"
+                            Width="*">
+
+                            <DataGridTemplateColumn.CellTemplate>
+
+                                <DataTemplate>
+
+                                    <Border CornerRadius="5"
+                                            Padding="10,5"
+                                            Margin="10,7"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center">
+
+                                        <Border.Style>
+
+                                            <Style TargetType="Border">
+
+                                                <Setter Property="Background"
+                                                        Value="#F1F2F4"/>
+
+                                                <Style.Triggers>
+
+                                                    <DataTrigger Binding="{Binding Status}"
+                                                                 Value="Scheduled">
+
+                                                        <Setter Property="Background"
+                                                                Value="#FFF0B5"/>
+
+                                                    </DataTrigger>
+
+                                                    <DataTrigger Binding="{Binding Status}"
+                                                                 Value="Completed">
+
+                                                        <Setter Property="Background"
+                                                                Value="#E3F3E6"/>
+
+                                                    </DataTrigger>
+
+                                                    <DataTrigger Binding="{Binding Status}"
+                                                                 Value="Cancelled">
+
+                                                        <Setter Property="Background"
+                                                                Value="#FDE5E5"/>
+
+                                                    </DataTrigger>
+
+                                                </Style.Triggers>
+
+                                            </Style>
+
+                                        </Border.Style>
+
+                                        <TextBlock Text="{Binding Status}"
+                                                   FontSize="11"
+                                                   Foreground="#52545A"/>
+
+                                    </Border>
+
+                                </DataTemplate>
+
+                            </DataGridTemplateColumn.CellTemplate>
+
+                        </DataGridTemplateColumn>
+
+                    </DataGrid.Columns>
+
+                </DataGrid>
+
+            </Border>
+
+
+            <!-- Dashboard Footer -->
+
+            <Grid Margin="0,20,0,0">
+
+                <TextBlock Text="© 2026 DSMS"
+                           FontSize="10"
+                           Foreground="#92959D"/>
+
+                <TextBlock
+                    Text="Learn safely. Drive confidently."
+                    FontSize="10"
+                    Foreground="#92959D"
+                    HorizontalAlignment="Right"/>
+
+            </Grid>
+
+        </StackPanel>
+
+    </ScrollViewer>
+
+</UserControl>

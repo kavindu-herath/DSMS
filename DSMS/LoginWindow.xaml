@@ -1,0 +1,911 @@
+﻿<Window x:Class="DSMS.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DSMS - Login"
+        Width="1100"
+        Height="660"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        ResizeMode="CanMinimize"
+        Background="#202327"
+        FontFamily="Segoe UI"
+        Loaded="Window_Loaded">
+
+    <!-- ================= STYLES ================= -->
+
+    <Window.Resources>
+
+        <!-- Primary Color -->
+        <SolidColorBrush x:Key="PrimaryColor"
+                         Color="#FACC15"/>
+
+        <!-- Button Gradient -->
+        <LinearGradientBrush x:Key="ButtonGradient"
+                             StartPoint="0,0"
+                             EndPoint="1,0">
+            <GradientStop Color="#FFE45B" Offset="0"/>
+            <GradientStop Color="#FACC15" Offset="0.6"/>
+            <GradientStop Color="#EAB308" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- TextBox Style -->
+        <Style x:Key="InputTextBox"
+               TargetType="TextBox">
+
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="CaretBrush" Value="#FACC15"/>
+            <Setter Property="Padding" Value="5,0"/>
+            <Setter Property="VerticalContentAlignment"
+                    Value="Center"/>
+
+        </Style>
+
+        <!-- PasswordBox Style -->
+        <Style x:Key="InputPasswordBox"
+               TargetType="PasswordBox">
+
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="CaretBrush" Value="#FACC15"/>
+            <Setter Property="Padding" Value="5,0"/>
+            <Setter Property="VerticalContentAlignment"
+                    Value="Center"/>
+
+        </Style>
+
+        <!-- Input Border Style -->
+        <Style x:Key="InputBorder"
+               TargetType="Border">
+
+            <Setter Property="Height" Value="47"/>
+            <Setter Property="Background" Value="#141518"/>
+            <Setter Property="BorderBrush" Value="#505158"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="9"/>
+
+            <Style.Triggers>
+
+                <Trigger Property="IsKeyboardFocusWithin"
+                         Value="True">
+                    <Setter Property="BorderBrush"
+                            Value="#FACC15"/>
+                </Trigger>
+
+                <Trigger Property="IsMouseOver"
+                         Value="True">
+                    <Setter Property="Background"
+                            Value="#1A1C20"/>
+                </Trigger>
+
+            </Style.Triggers>
+
+        </Style>
+
+        <!-- Sign In Button Style -->
+        <Style x:Key="LoginButton"
+               TargetType="Button">
+
+            <Setter Property="Background"
+                    Value="{StaticResource ButtonGradient}"/>
+
+            <Setter Property="Foreground" Value="#171717"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+
+                    <ControlTemplate TargetType="Button">
+
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="9">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver"
+                                     Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Background"
+                                        Value="#FFE96B"/>
+                            </Trigger>
+
+                            <Trigger Property="IsPressed"
+                                     Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Background"
+                                        Value="#D6A70B"/>
+                            </Trigger>
+
+                            <Trigger Property="IsKeyboardFocused"
+                                     Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="BorderBrush"
+                                        Value="White"/>
+                                <Setter TargetName="ButtonBorder"
+                                        Property="BorderThickness"
+                                        Value="2"/>
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+
+                </Setter.Value>
+            </Setter>
+
+        </Style>
+
+        <!-- Icon Button Style -->
+        <Style x:Key="IconButton"
+               TargetType="Button">
+
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#D4D4D8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+
+                    <ControlTemplate TargetType="Button">
+
+                        <Border x:Name="IconBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver"
+                                     Value="True">
+                                <Setter TargetName="IconBorder"
+                                        Property="Background"
+                                        Value="#45474D"/>
+                            </Trigger>
+
+                            <Trigger Property="IsKeyboardFocused"
+                                     Value="True">
+                                <Setter TargetName="IconBorder"
+                                        Property="BorderBrush"
+                                        Value="#FACC15"/>
+                                <Setter TargetName="IconBorder"
+                                        Property="BorderThickness"
+                                        Value="1"/>
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+
+                </Setter.Value>
+            </Setter>
+
+        </Style>
+
+    </Window.Resources>
+
+    <!-- ================= MAIN DESIGN ================= -->
+
+    <Viewbox Stretch="Uniform">
+
+        <Grid Width="1000"
+              Height="600"
+              ClipToBounds="True">
+
+            <!-- BACKGROUND -->
+
+            <Grid.Background>
+
+                <LinearGradientBrush StartPoint="0,0"
+                                     EndPoint="1,1">
+                    <GradientStop Color="#383C40" Offset="0"/>
+                    <GradientStop Color="#202327" Offset="1"/>
+                </LinearGradientBrush>
+
+            </Grid.Background>
+
+            <!-- ================= VECTOR BACKGROUND ================= -->
+
+            <Canvas IsHitTestVisible="False">
+
+                <!-- Mountains -->
+                <Path Fill="#282C31"
+                      Data="M 0,280 L 135,140 L 230,235 L 350,120 L 610,380 L 610,600 L 0,600 Z"/>
+
+                <Path Fill="#1C2025"
+                      Data="M 0,350 L 195,235 L 320,330 L 440,230 L 650,350 L 650,600 L 0,600 Z"/>
+
+                <!-- Road -->
+                <Path Fill="#35383C"
+                      Data="M 320,290 L 355,290 L 600,600 L 70,600 Z"/>
+
+                <!-- Yellow Road Center Line -->
+                <Path Data="M 345,300 L 260,600"
+                      Stroke="#A58B30"
+                      StrokeThickness="5"
+                      StrokeDashArray="5,4"/>
+
+            </Canvas>
+
+            <!-- ================= TOP HEADER ================= -->
+
+            <Grid Height="90"
+                  VerticalAlignment="Top"
+                  Margin="30,0">
+
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Branding -->
+
+                <StackPanel Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Background="Transparent"
+                            MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+
+                    <!-- Road Logo -->
+
+                    <Border Width="48"
+                            Height="48"
+                            Background="#FACC15"
+                            CornerRadius="11">
+
+                        <Viewbox Margin="10">
+
+                            <Canvas Width="32" Height="32">
+
+                                <Path Data="M 4,28 L 12,4 M 28,28 L 20,4"
+                                      Stroke="#171717"
+                                      StrokeThickness="2.8"/>
+
+                                <Path Data="M 16,4 L 16,10 M 16,14 L 16,20 M 16,24 L 16,28"
+                                      Stroke="#171717"
+                                      StrokeThickness="2.3"/>
+
+                            </Canvas>
+
+                        </Viewbox>
+
+                    </Border>
+
+                    <StackPanel Margin="12,0,0,0"
+                                VerticalAlignment="Center">
+
+                        <TextBlock FontSize="27"
+                                   FontWeight="Bold"
+                                   Foreground="White">
+
+                            <Run Text="DSMS"/>
+                            <Run Text="." Foreground="#FACC15"/>
+
+                        </TextBlock>
+
+                        <TextBlock
+                            Text="DRIVING SCHOOL MANAGEMENT"
+                            FontSize="10"
+                            Foreground="#D4D4D8"/>
+
+                    </StackPanel>
+
+                </StackPanel>
+
+                <!-- Window Controls -->
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+
+                    <TextBlock Text="STAFF PORTAL"
+                               Foreground="#D4D4D8"
+                               FontSize="11"
+                               VerticalAlignment="Center"
+                               Margin="0,0,15,0"/>
+
+                    <Button Content="−"
+                            FontSize="20"
+                            ToolTip="Minimize"
+                            Style="{StaticResource IconButton}"
+                            Click="Minimize_Click"/>
+
+                    <Button Content="×"
+                            FontSize="22"
+                            ToolTip="Close"
+                            Style="{StaticResource IconButton}"
+                            Click="Close_Click"/>
+
+                </StackPanel>
+
+            </Grid>
+
+            <!-- ================= LEFT SECTION ================= -->
+
+            <StackPanel Width="490"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        Margin="36,0,0,63">
+
+                <!-- ROAD SIGNS -->
+
+                <StackPanel Orientation="Horizontal"
+                            Margin="0,0,0,24">
+
+                    <!-- Road Bend Sign -->
+
+                    <Canvas Width="58"
+                            Height="58"
+                            Margin="0,0,12,0">
+
+                        <Polygon Points="29,1 57,29 29,57 1,29"
+                                 Fill="#FACC15"
+                                 Stroke="#171717"
+                                 StrokeThickness="1"/>
+
+                        <Path
+                            Data="M 27,44 L 27,30 Q 27,18 41,18 M 34,11 L 42,18 L 34,25"
+                            Stroke="#171717"
+                            StrokeThickness="4"
+                            StrokeLineJoin="Round"/>
+
+                    </Canvas>
+
+                    <!-- Traffic Light Sign -->
+
+                    <Canvas Width="58"
+                            Height="58"
+                            Margin="0,0,12,0">
+
+                        <Polygon Points="29,1 57,29 29,57 1,29"
+                                 Fill="#FACC15"
+                                 Stroke="#171717"
+                                 StrokeThickness="1"/>
+
+                        <Rectangle Width="16"
+                                   Height="34"
+                                   Canvas.Left="21"
+                                   Canvas.Top="12"
+                                   RadiusX="4"
+                                   RadiusY="4"
+                                   Fill="#171717"/>
+
+                        <Ellipse Width="7"
+                                 Height="7"
+                                 Canvas.Left="25.5"
+                                 Canvas.Top="16"
+                                 Fill="#EF4444"/>
+
+                        <Ellipse Width="7"
+                                 Height="7"
+                                 Canvas.Left="25.5"
+                                 Canvas.Top="26"
+                                 Fill="#FACC15"/>
+
+                        <Ellipse Width="7"
+                                 Height="7"
+                                 Canvas.Left="25.5"
+                                 Canvas.Top="36"
+                                 Fill="#22C55E"/>
+
+                    </Canvas>
+
+                    <!-- Road Marking Sign -->
+
+                    <Canvas Width="58" Height="58">
+
+                        <Polygon Points="29,1 57,29 29,57 1,29"
+                                 Fill="#FACC15"
+                                 Stroke="#171717"
+                                 StrokeThickness="1"/>
+
+                        <Path
+                            Data="M 16,43 L 24,15 M 42,43 L 34,15"
+                            Stroke="#171717"
+                            StrokeThickness="3"/>
+
+                        <Path
+                            Data="M 29,15 L 29,21 M 29,26 L 29,33 M 29,38 L 29,44"
+                            Stroke="#171717"
+                            StrokeThickness="2"/>
+
+                    </Canvas>
+
+                </StackPanel>
+
+                <!-- Main Text -->
+
+                <TextBlock
+                    Text="YOUR JOURNEY STARTS HERE"
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    Foreground="#FACC15"
+                    Margin="0,0,0,12"/>
+
+                <TextBlock Text="Learn safely."
+                           FontSize="44"
+                           FontWeight="Bold"
+                           Foreground="White"/>
+
+                <TextBlock Text="Drive confidently."
+                           FontSize="44"
+                           FontWeight="Bold"
+                           Foreground="#FACC15"
+                           Margin="0,-5,0,0"/>
+
+                <TextBlock
+                    Text="Every learner. Every lesson. Every milestone."
+                    Foreground="#D4D4D8"
+                    FontSize="13"
+                    Margin="0,10,0,0"/>
+
+            </StackPanel>
+
+            <!-- ================= LOGIN CARD ================= -->
+
+            <Grid x:Name="LoginCard"
+                  Width="420"
+                  Height="auto"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Top"
+                  Margin="0,98,34,0">
+
+                <Border CornerRadius="25"
+                        BorderBrush="#65676D"
+                        BorderThickness="1"
+                        Padding="28,23">
+
+                    <Border.Background>
+
+                        <LinearGradientBrush StartPoint="0,0"
+                                             EndPoint="1,1">
+
+                            <GradientStop Color="#34363B"
+                                          Offset="0"/>
+
+                            <GradientStop Color="#222428"
+                                          Offset="1"/>
+
+                        </LinearGradientBrush>
+
+                    </Border.Background>
+
+                    <Border.Effect>
+                        <DropShadowEffect Color="Black"
+                                          BlurRadius="30"
+                                          ShadowDepth="5"
+                                          Opacity="0.25"/>
+                    </Border.Effect>
+
+                    <StackPanel>
+
+                        <!-- Steering Wheel & Traffic Lights -->
+
+                        <Grid Margin="0,0,0,12">
+
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Steering Wheel -->
+
+                            <Border Width="46"
+                                    Height="46"
+                                    CornerRadius="12"
+                                    Background="#20FACC15"
+                                    BorderBrush="#70FACC15"
+                                    BorderThickness="1"
+                                    HorizontalAlignment="Left">
+
+                                <Viewbox Margin="8">
+
+                                    <Canvas Width="32"
+                                            Height="32">
+
+                                        <Ellipse Width="28"
+                                                 Height="28"
+                                                 Canvas.Left="2"
+                                                 Canvas.Top="2"
+                                                 Stroke="#FACC15"
+                                                 StrokeThickness="2"/>
+
+                                        <Ellipse Width="8"
+                                                 Height="8"
+                                                 Canvas.Left="12"
+                                                 Canvas.Top="12"
+                                                 Stroke="#FACC15"
+                                                 StrokeThickness="2"/>
+
+                                        <Path
+                                            Data="M 3,13 L 12,13 M 20,13 L 29,13 M 14,20 L 9,27 M 18,20 L 23,27"
+                                            Stroke="#FACC15"
+                                            StrokeThickness="2"/>
+
+                                    </Canvas>
+
+                                </Viewbox>
+
+                            </Border>
+
+                            <!-- Traffic Light Indicator -->
+
+                            <Border Grid.Column="1"
+                                    Background="#141518"
+                                    CornerRadius="7"
+                                    Padding="10,8"
+                                    VerticalAlignment="Center">
+
+                                <StackPanel Orientation="Horizontal">
+
+                                    <Ellipse x:Name="RedLight"
+                                             Width="10"
+                                             Height="10"
+                                             Fill="#37393F"
+                                             Margin="0,0,7,0"/>
+
+                                    <Ellipse x:Name="YellowLight"
+                                             Width="10"
+                                             Height="10"
+                                             Fill="#FACC15"
+                                             Margin="0,0,7,0"/>
+
+                                    <Ellipse x:Name="GreenLight"
+                                             Width="10"
+                                             Height="10"
+                                             Fill="#37393F"/>
+
+                                </StackPanel>
+
+                            </Border>
+
+                        </Grid>
+
+                        <!-- Welcome Text -->
+
+                        <TextBlock FontSize="31"
+                                   FontWeight="Bold"
+                                   Foreground="White">
+
+                            <Run Text="Welcome back"/>
+                            <Run Text="." Foreground="#FACC15"/>
+
+                        </TextBlock>
+
+                        <TextBlock
+                            Text="Sign in to your driving school workspace."
+                            Foreground="#A5A7AF"
+                            FontSize="13"
+                            Margin="0,5,0,21"/>
+
+                        <!-- USERNAME -->
+
+                        <TextBlock Text="Username"
+                                   Foreground="White"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,7"/>
+
+                        <Border Style="{StaticResource InputBorder}">
+
+                            <Grid Margin="12,0">
+
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="25"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- User Icon -->
+
+                                <Viewbox Width="20" Height="20">
+
+                                    <Canvas Width="24" Height="24">
+
+                                        <Ellipse Width="8"
+                                                 Height="8"
+                                                 Canvas.Left="8"
+                                                 Canvas.Top="2"
+                                                 Stroke="#A5A7AF"
+                                                 StrokeThickness="1.5"/>
+
+                                        <Path
+                                            Data="M 4,22 L 4,19 Q 4,12 12,12 Q 20,12 20,19 L 20,22"
+                                            Stroke="#A5A7AF"
+                                            StrokeThickness="1.5"/>
+
+                                    </Canvas>
+
+                                </Viewbox>
+
+                                <TextBox x:Name="txtUsername"
+                                         Grid.Column="1"
+                                         Style="{StaticResource InputTextBox}"
+                                         AutomationProperties.Name="Username"
+                                         TabIndex="0"
+                                         TextChanged="CredentialsChanged"/>
+
+                                <!-- Username Placeholder -->
+
+                                <TextBlock Grid.Column="1"
+                                           Text="Enter your username"
+                                           Foreground="#A5A7AF"
+                                           FontSize="13"
+                                           Margin="5,0,0,0"
+                                           VerticalAlignment="Center"
+                                           IsHitTestVisible="False">
+
+                                    <TextBlock.Style>
+
+                                        <Style TargetType="TextBlock">
+
+                                            <Setter Property="Visibility"
+                                                    Value="Collapsed"/>
+
+                                            <Style.Triggers>
+
+                                                <DataTrigger
+                                                    Binding="{Binding Text, ElementName=txtUsername}"
+                                                    Value="">
+
+                                                    <Setter Property="Visibility"
+                                                            Value="Visible"/>
+
+                                                </DataTrigger>
+
+                                            </Style.Triggers>
+
+                                        </Style>
+
+                                    </TextBlock.Style>
+
+                                </TextBlock>
+
+                            </Grid>
+
+                        </Border>
+
+                        <!-- PASSWORD -->
+
+                        <TextBlock Text="Password"
+                                   Foreground="White"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Margin="0,15,0,7"/>
+
+                        <Border Style="{StaticResource InputBorder}">
+
+                            <Grid Margin="12,0,6,0">
+
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="25"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="34"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Lock Icon -->
+
+                                <Viewbox Width="20" Height="20">
+
+                                    <Canvas Width="24" Height="24">
+
+                                        <Rectangle Width="14"
+                                                   Height="11"
+                                                   Canvas.Left="5"
+                                                   Canvas.Top="11"
+                                                   RadiusX="2"
+                                                   RadiusY="2"
+                                                   Stroke="#A5A7AF"
+                                                   StrokeThickness="1.5"/>
+
+                                        <Path
+                                            Data="M 8,11 L 8,7 Q 8,2 12,2 Q 16,2 16,7 L 16,11"
+                                            Stroke="#A5A7AF"
+                                            StrokeThickness="1.5"/>
+
+                                    </Canvas>
+
+                                </Viewbox>
+
+                                <!-- Hidden Password -->
+
+                                <PasswordBox x:Name="txtPassword"
+                                             Grid.Column="1"
+                                             Style="{StaticResource InputPasswordBox}"
+                                             AutomationProperties.Name="Password"
+                                             TabIndex="1"
+                                             PasswordChanged="CredentialsChanged"/>
+
+                                <!-- Visible Password -->
+
+                                <TextBox x:Name="txtVisiblePassword"
+                                         Grid.Column="1"
+                                         Style="{StaticResource InputTextBox}"
+                                         AutomationProperties.Name="Password"
+                                         TabIndex="1"
+                                         Visibility="Collapsed"
+                                         TextChanged="CredentialsChanged"/>
+
+                                <!-- Password Placeholder -->
+
+                                <TextBlock x:Name="PasswordHint"
+                                           Grid.Column="1"
+                                           Text="Enter your password"
+                                           Foreground="#A5A7AF"
+                                           FontSize="13"
+                                           Margin="5,0,0,0"
+                                           VerticalAlignment="Center"
+                                           IsHitTestVisible="False"/>
+
+                                <!-- Show / Hide Password -->
+
+                                <Button x:Name="btnShowPassword"
+                                        Grid.Column="2"
+                                        Style="{StaticResource IconButton}"
+                                        ToolTip="Show password"
+                                        AutomationProperties.Name="Show password"
+                                        TabIndex="2"
+                                        Click="TogglePassword_Click">
+
+                                    <Viewbox Width="20" Height="20">
+
+                                        <Canvas Width="24"
+                                                Height="24">
+
+                                            <Path
+                                                Data="M 2,12 Q 12,2 22,12 Q 12,22 2,12 Z"
+                                                Stroke="#A5A7AF"
+                                                StrokeThickness="1.5"/>
+
+                                            <Ellipse Width="6"
+                                                     Height="6"
+                                                     Canvas.Left="9"
+                                                     Canvas.Top="9"
+                                                     Stroke="#A5A7AF"
+                                                     StrokeThickness="1.5"/>
+
+                                            <Path x:Name="EyeSlash"
+                                                  Data="M 3,3 L 21,21"
+                                                  Stroke="#A5A7AF"
+                                                  StrokeThickness="1.8"
+                                                  Visibility="Collapsed"/>
+
+                                        </Canvas>
+
+                                    </Viewbox>
+
+                                </Button>
+
+                            </Grid>
+
+                        </Border>
+
+                        <!-- Error Message -->
+
+                        <TextBlock x:Name="txtError"
+                                   FontSize="12"
+                                   Foreground="#FCA5A5"
+                                   MinHeight="18"
+                                   Margin="0,5,0,5"
+                                   TextWrapping="Wrap"/>
+
+                        <!-- SIGN IN BUTTON -->
+
+                        <Button x:Name="btnLogin"
+                                Style="{StaticResource LoginButton}"
+                                Content="Sign In  →"
+                                IsDefault="True"
+                                TabIndex="3"
+                                Click="Login_Click"/>
+
+                        <TextBlock Text="Authorized personnel only"
+                                   Foreground="#D4D4D8"
+                                   FontSize="12"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,13,0,0"/>
+
+                    </StackPanel>
+
+                </Border>
+
+                <!-- Yellow Accent Line -->
+
+                <Rectangle Width="78"
+                           Height="4"
+                           RadiusX="2"
+                           RadiusY="2"
+                           Fill="#FACC15"
+                           HorizontalAlignment="Left"
+                           VerticalAlignment="Top"
+                           Margin="29,0,0,0"
+                           IsHitTestVisible="False"/>
+
+            </Grid>
+
+            <!-- ================= FOOTER ================= -->
+
+            <Grid VerticalAlignment="Bottom"
+                  Height="40"
+                  Margin="32,0,32,6">
+
+                <TextBlock Text="© 2026 DSMS"
+                           FontSize="11"
+                           Foreground="#D4D4D8"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Left"/>
+
+                <TextBlock
+                    Text="SAFETY FIRST | VERSION 1.0"
+                    FontSize="11"
+                    Foreground="#D4D4D8"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Right"/>
+
+            </Grid>
+
+            <!-- BLACK & YELLOW SAFETY STRIPE -->
+
+            <Rectangle Height="6"
+                       VerticalAlignment="Bottom">
+
+                <Rectangle.Fill>
+
+                    <DrawingBrush TileMode="Tile"
+                                  Viewport="0,0,28,6"
+                                  ViewportUnits="Absolute"
+                                  Stretch="Fill">
+
+                        <DrawingBrush.Drawing>
+
+                            <DrawingGroup>
+
+                                <GeometryDrawing Brush="#171717">
+
+                                    <GeometryDrawing.Geometry>
+
+                                        <RectangleGeometry
+                                            Rect="0,0,28,6"/>
+
+                                    </GeometryDrawing.Geometry>
+
+                                </GeometryDrawing>
+
+                                <GeometryDrawing
+                                    Brush="#FACC15"
+                                    Geometry="M 0,0 L 14,0 L 8,6 L 0,6 Z M 28,0 L 28,6 L 22,6 Z"/>
+
+                            </DrawingGroup>
+
+                        </DrawingBrush.Drawing>
+
+                    </DrawingBrush>
+
+                </Rectangle.Fill>
+
+            </Rectangle>
+
+        </Grid>
+
+    </Viewbox>
+
+</Window>
