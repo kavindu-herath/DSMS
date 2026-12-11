@@ -257,7 +257,7 @@
                            FontWeight="Bold"
                            Foreground="#25282C"/>
 
-                <TextBlock Text="Sample data"
+                <TextBlock x:Name="txtDataStatus" Text="Student statistics only"
                            FontSize="11"
                            Foreground="#92959D"
                            HorizontalAlignment="Right"/>
@@ -299,7 +299,7 @@
                         </Border>
 
                         <TextBlock x:Name="value1"
-                                   Text="128"
+                                   Text="—"
                                    FontSize="28"
                                    FontWeight="Bold"
                                    Foreground="#25282C"
@@ -343,7 +343,7 @@
                         </Border>
 
                         <TextBlock x:Name="value2"
-                                   Text="08"
+                                   Text="—"
                                    FontSize="28"
                                    FontWeight="Bold"
                                    Foreground="#25282C"
@@ -386,7 +386,7 @@
                         </Border>
 
                         <TextBlock x:Name="value3"
-                                   Text="12"
+                                   Text="—"
                                    FontSize="28"
                                    FontWeight="Bold"
                                    Foreground="#25282C"
@@ -430,7 +430,7 @@
                         </Border>
 
                         <TextBlock x:Name="value4"
-                                   Text="16"
+                                   Text="—"
                                    FontSize="28"
                                    FontWeight="Bold"
                                    Foreground="#25282C"
@@ -509,6 +509,10 @@
 
             </Grid>
 
+
+            <TextBlock Text="Schedule data is not connected yet."
+                       Foreground="#92959D" FontSize="12"
+                       Margin="0,0,0,10" TextWrapping="Wrap"/>
 
             <!-- Schedule DataGrid -->
 

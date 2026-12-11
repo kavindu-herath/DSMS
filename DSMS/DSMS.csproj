@@ -104,9 +104,11 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
+    <Compile Include="Models\DashboardData.cs" />
     <Compile Include="Models\InstructorOption.cs" />
     <Compile Include="Models\Student.cs" />
     <Compile Include="Models\UserAccount.cs" />
+    <Compile Include="Services\DashboardService.cs" />
     <Compile Include="Services\StudentService.cs" />
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Views\DashboardView.xaml.cs">
