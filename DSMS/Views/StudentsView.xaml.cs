@@ -77,6 +77,9 @@ namespace DSMS.Views
                 (status == "All statuses" || s.Status == status)).ToList();
             Editor.Visibility = Visibility.Collapsed;
             dgStudents.ItemsSource = filtered;
+            dgStudents.SelectedItem = null;
+            btnEdit.IsEnabled = btnHistory.IsEnabled = btnStatus.IsEnabled = false;
+            btnStatus.Content = "Deactivate";
             txtResults.Text = filtered.Count + " student(s)";
         }
 
@@ -198,7 +201,33 @@ namespace DSMS.Views
 
         private void Status_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show("Status changes will be implemented in the functionality phase. No student was changed.", "UI Preview", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (!initialized) return;
+            Student selected = dgStudents.SelectedItem as Student;
+            if (selected == null) return;
+            string newStatus = selected.Status == "Active" ? "Inactive" : "Active";
+            string action = newStatus == "Active" ? "Activate" : "Deactivate";
+            if (MessageBox.Show(action + " " + selected.FullName + "?",
+                "Confirm Status Change", MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+            btnStatus.IsEnabled = false;
+            try
+            {
+                studentService.ChangeStudentStatus(selected.StudentId, selected.Status, newStatus);
+                MessageBox.Show("Student status updated successfully.", "Status Update",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Status Update", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.GetType().Name);
+                MessageBox.Show("Unable to confirm status change. Check the refreshed record before retrying.",
+                    "Status Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            LoadStudents();
         }
 
     }

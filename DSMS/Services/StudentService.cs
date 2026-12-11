@@ -224,6 +224,30 @@ namespace DSMS.Services
             }
         }
 
+        public void ChangeStudentStatus(int studentId, string expectedStatus, string newStatus)
+        {
+            EnsurePermission();
+            if (studentId <= 0 ||
+                (expectedStatus != "Active" && expectedStatus != "Inactive") ||
+                (newStatus != "Active" && newStatus != "Inactive") ||
+                expectedStatus == newStatus)
+                throw new ArgumentException("Invalid student status change.");
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+                const string query = @"UPDATE students SET status = @newStatus
+                    WHERE student_id = @id AND status = @expectedStatus";
+                using (var command = new MySqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@id", studentId);
+                    command.Parameters.AddWithValue("@expectedStatus", expectedStatus);
+                    command.Parameters.AddWithValue("@newStatus", newStatus);
+                    if (command.ExecuteNonQuery() != 1)
+                        throw new ArgumentException("Student status has changed or the record is missing. Select the refreshed record and try again.");
+                }
+            }
+        }
 
 
     }
