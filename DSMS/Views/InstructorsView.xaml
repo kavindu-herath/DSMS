@@ -100,28 +100,28 @@
             <UniformGrid Columns="3" Margin="0,0,0,17">
                 <Border CornerRadius="14" Background="{StaticResource Yellow}" Padding="15" Margin="0,0,8,0">
                     <StackPanel>
-                        <TextBlock Text="TOTAL STUDENTS" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock Text="TOTAL INSTRUCTORS" FontSize="11" FontWeight="SemiBold"/>
                         <TextBlock x:Name="txtTotal" Text="0" FontSize="29" FontWeight="Bold" Margin="0,5,0,0"/>
                         <TextBlock Text="Registered instructors" FontSize="11"/>
                     </StackPanel>
                 </Border>
                 <Border CornerRadius="14" Background="#F1F2F4" Padding="15" Margin="4,0,4,0">
                     <StackPanel>
-                        <TextBlock Text="ACTIVE STUDENTS" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock Text="ACTIVE INSTRUCTORS" FontSize="11" FontWeight="SemiBold"/>
                         <TextBlock x:Name="txtActive" Text="0" FontSize="29" FontWeight="Bold" Margin="0,5,0,0"/>
                         <TextBlock Text="Available profiles" FontSize="11" Foreground="{StaticResource Muted}"/>
                     </StackPanel>
                 </Border>
                 <Border CornerRadius="14" Background="#F1F2F4" Padding="15" Margin="8,0,0,0">
                     <StackPanel>
-                        <TextBlock Text="INACTIVE STUDENTS" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock Text="INACTIVE INSTRUCTORS" FontSize="11" FontWeight="SemiBold"/>
                         <TextBlock x:Name="txtInactive" Text="0" FontSize="29" FontWeight="Bold" Margin="0,5,0,0"/>
                         <TextBlock Text="Inactive profiles" FontSize="11" Foreground="{StaticResource Muted}"/>
                     </StackPanel>
                 </Border>
             </UniformGrid>
             <Border Background="#FFF9E1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
-                <TextBlock Text="UI preview • Fictional sample instructors only. Database actions are not connected." TextWrapping="Wrap" FontSize="11" Foreground="#775B12"/>
+                <TextBlock x:Name="txtDataNotice" Text="Database records • Instructor management enabled." TextWrapping="Wrap" FontSize="11" Foreground="#775B12"/>
             </Border>
             <Border BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="13">
                 <StackPanel>
@@ -251,10 +251,10 @@
                         <ComboBoxItem Content="Active"/>
                         <ComboBoxItem Content="Inactive"/>
                     </ComboBox>
-                    <TextBlock Text="Saving is disabled during the UI-only phase." Foreground="{StaticResource Muted}" FontSize="11" Margin="0,14,0,8"/>
+                    <TextBlock Text="Registration and editing are enabled. Use status management when available." Foreground="{StaticResource Muted}" FontSize="11" Margin="0,14,0,8"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="Cancel" Style="{StaticResource Action}" Click="Cancel_Click" Margin="0,0,8,0"/>
-                        <Button x:Name="btnSave" Content="Register Instructor" Style="{StaticResource Action}" Background="{StaticResource Yellow}" IsEnabled="False"/>
+                        <Button x:Name="btnSave" Content="Register Instructor" Style="{StaticResource Action}" Background="{StaticResource Yellow}" IsEnabled="False" Click="Save_Click"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
