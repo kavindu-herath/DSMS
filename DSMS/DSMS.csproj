@@ -105,10 +105,12 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="Models\DashboardData.cs" />
+    <Compile Include="Models\Instructor.cs" />
     <Compile Include="Models\InstructorOption.cs" />
     <Compile Include="Models\Student.cs" />
     <Compile Include="Models\UserAccount.cs" />
     <Compile Include="Services\DashboardService.cs" />
+    <Compile Include="Services\InstructorService.cs" />
     <Compile Include="Services\StudentService.cs" />
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Views\DashboardView.xaml.cs">
@@ -116,6 +118,9 @@
     </Compile>
     <Compile Include="Views\InstructorsView.xaml.cs">
       <DependentUpon>InstructorsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\MyProfileView.xaml.cs">
+      <DependentUpon>MyProfileView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\StudentsView.xaml.cs">
       <DependentUpon>StudentsView.xaml</DependentUpon>
@@ -149,6 +154,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\InstructorsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\MyProfileView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

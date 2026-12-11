@@ -228,6 +228,22 @@ namespace DSMS
                 MainContent.Content = new InstructorsView();
             }
 
+            else if (moduleName == "My Profile")
+            {
+                if (currentRole != "Instructor")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new MyProfileView();
+            }
+
             else
             {
                 ShowPlaceholder(moduleName);
