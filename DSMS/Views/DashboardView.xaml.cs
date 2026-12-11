@@ -1,5 +1,8 @@
 ﻿using System;
-using System.Collections.Generic;
+using System.ComponentModel;
+using DSMS.Helpers;
+using DSMS.Models;
+using DSMS.Services;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -36,7 +39,7 @@ namespace DSMS.Views
 
             ConfigureDashboard();
 
-            LoadSampleSchedule();
+            LoadStudentStatistics();
         }
 
 
@@ -50,22 +53,22 @@ namespace DSMS.Views
 
                     SetCard(
                         card1, value1, label1, icon1,
-                        "128", "Total Students",
+                        "—", "Total Students",
                         "Students", "\uE716");
 
                     SetCard(
                         card2, value2, label2, icon2,
-                        "08", "Instructors",
+                        "—", "Instructors",
                         "Instructors", "\uE77B");
 
                     SetCard(
                         card3, value3, label3, icon3,
-                        "12", "Vehicles",
+                        "—", "Vehicles",
                         "Vehicles", "\uE804");
 
                     SetCard(
                         card4, value4, label4, icon4,
-                        "16", "Today's Lessons",
+                        "—", "Today's Lessons",
                         "Lesson Bookings", "\uE787");
 
                     break;
@@ -75,22 +78,22 @@ namespace DSMS.Views
 
                     SetCard(
                         card1, value1, label1, icon1,
-                        "128", "Students",
+                        "—", "Students",
                         "Students", "\uE716");
 
                     SetCard(
                         card2, value2, label2, icon2,
-                        "16", "Today's Lessons",
+                        "—", "Today's Lessons",
                         "Lesson Bookings", "\uE787");
 
                     SetCard(
                         card3, value3, label3, icon3,
-                        "24", "Pending Payments",
+                        "—", "Pending Payments",
                         "Payments", "\uE8C7");
 
                     SetCard(
                         card4, value4, label4, icon4,
-                        "08", "Upcoming Exams",
+                        "—", "Upcoming Exams",
                         "Examinations", "\uE9F9");
 
                     break;
@@ -100,22 +103,22 @@ namespace DSMS.Views
 
                     SetCard(
                         card1, value1, label1, icon1,
-                        "18", "My Students",
+                        "—", "My Students",
                         "My Students", "\uE716");
 
                     SetCard(
                         card2, value2, label2, icon2,
-                        "06", "Today's Lessons",
+                        "—", "Today's Lessons",
                         "My Schedule", "\uE787");
 
                     SetCard(
                         card3, value3, label3, icon3,
-                        "42", "Completed Lessons",
+                        "—", "Completed Lessons",
                         "Training Progress", "\uE73E");
 
                     SetCard(
                         card4, value4, label4, icon4,
-                        "03", "Upcoming Exams",
+                        "—", "Upcoming Exams",
                         "Examinations", "\uE9F9");
 
 
@@ -159,57 +162,42 @@ namespace DSMS.Views
         }
 
 
-        // Temporary Sample Schedule Data
-
-        private void LoadSampleSchedule()
+        // Load only the statistics supported by the current database.
+        private void LoadStudentStatistics()
         {
-            List<LessonPreview> lessons =
-                new List<LessonPreview>();
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
 
-            lessons.Add(new LessonPreview
+            if (Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != currentRole)
             {
-                StudentName = "Kamal Perera",
-                Time = "09:00 AM",
-                LessonType = "Practical",
-                Status = "Scheduled"
-            });
-
-            lessons.Add(new LessonPreview
-            {
-                StudentName = "Nimal Silva",
-                Time = "10:00 AM",
-                LessonType = "Theory",
-                Status = "Completed"
-            });
-
-            lessons.Add(new LessonPreview
-            {
-                StudentName = "Sahan Fernando",
-                Time = "11:00 AM",
-                LessonType = "Practical",
-                Status = "Scheduled"
-            });
-
-            if (currentRole != "Instructor")
-            {
-                lessons.Add(new LessonPreview
-                {
-                    StudentName = "Amaya Perera",
-                    Time = "01:00 PM",
-                    LessonType = "Practical",
-                    Status = "Scheduled"
-                });
-
-                lessons.Add(new LessonPreview
-                {
-                    StudentName = "Dinuka Rajapaksha",
-                    Time = "02:00 PM",
-                    LessonType = "Theory",
-                    Status = "Scheduled"
-                });
+                txtDataStatus.Text = "Statistics unavailable";
+                return;
             }
 
-            dgSchedule.ItemsSource = lessons;
+            if (currentRole != "Admin" && currentRole != "Receptionist")
+            {
+                txtDataStatus.Text = "Assigned statistics pending";
+                return;
+            }
+
+            try
+            {
+                DashboardService service = new DashboardService();
+                DashboardData data = service.GetStudentStatistics();
+                value1.Text = data.TotalStudents.ToString("D2");
+                card1.ToolTip = "Active students: " + data.ActiveStudents
+                    + " | Inactive students: " + data.InactiveStudents;
+                txtDataStatus.Text = "Students: live | Other metrics: pending";
+            }
+            catch (Exception ex)
+            {
+                value1.Text = "—";
+                txtDataStatus.Text = "Student statistics unavailable";
+                System.Diagnostics.Debug.WriteLine(ex);
+                MessageBox.Show("Unable to load student statistics. Check the database connection and schema.",
+                    "Dashboard", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
 
@@ -232,17 +220,5 @@ namespace DSMS.Views
         }
 
 
-        // Temporary UI Preview Model
-
-        public class LessonPreview
-        {
-            public string StudentName { get; set; }
-
-            public string Time { get; set; }
-
-            public string LessonType { get; set; }
-
-            public string Status { get; set; }
-        }
     }
 }
