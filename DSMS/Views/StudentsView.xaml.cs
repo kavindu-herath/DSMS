@@ -4,12 +4,15 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using DSMS.Helpers;
+using DSMS.Models;
+using DSMS.Services;
 
 namespace DSMS.Views
 {
     public partial class StudentsView : UserControl
     {
-        private readonly List<StudentPreview> sampleStudents = new List<StudentPreview>();
+        private readonly StudentService studentService = new StudentService();
+        private List<Student> students = new List<Student>();
         private bool initialized;
 
         public StudentsView()
@@ -26,16 +29,33 @@ namespace DSMS.Views
                 IsEnabled = false;
                 return;
             }
-            // Fictional display-only records, not valid registration data.
-            sampleStudents.Add(new StudentPreview { StudentId = 1, FullName = "Kamal Perera", NIC = "DEMO-NIC-01", Phone = "07X0000001", Gender = "Male", DateOfBirth = new DateTime(2000, 1, 10), RegistrationDate = DateTime.Today, Address = "Demo address 1", Status = "Active" });
-            sampleStudents.Add(new StudentPreview { StudentId = 2, FullName = "Nimal Silva", NIC = "DEMO-NIC-02", Phone = "07X0000002", Gender = "Male", DateOfBirth = new DateTime(2001, 2, 12), RegistrationDate = DateTime.Today, Address = "Demo address 2", Status = "Active" });
-            sampleStudents.Add(new StudentPreview { StudentId = 3, FullName = "Amaya Fernando", NIC = "DEMO-NIC-03", Phone = "07X0000003", Gender = "Female", DateOfBirth = new DateTime(2002, 3, 15), RegistrationDate = DateTime.Today, Address = "Demo address 3", Status = "Active" });
-            sampleStudents.Add(new StudentPreview { StudentId = 4, FullName = "Sahan Perera", NIC = "DEMO-NIC-04", Phone = "07X0000004", Gender = "Male", DateOfBirth = new DateTime(2000, 4, 20), RegistrationDate = DateTime.Today, Address = "Demo address 4", Status = "Inactive" });
-            initialized = true;
-            txtTotal.Text = sampleStudents.Count.ToString("D2");
-            txtActive.Text = sampleStudents.Count(s => s.Status == "Active").ToString("D2");
-            txtInactive.Text = sampleStudents.Count(s => s.Status == "Inactive").ToString("D2");
-            ApplyFilters();
+            LoadStudents();
+        }
+
+        private void LoadStudents()
+        {
+            try
+            {
+                students = studentService.GetAllStudents();
+                initialized = true;
+                txtTotal.Text = students.Count.ToString("D2");
+                txtActive.Text = students.Count(s => s.Status == "Active").ToString("D2");
+                txtInactive.Text = students.Count(s => s.Status == "Inactive").ToString("D2");
+                ApplyFilters();
+            }
+            catch (Exception ex)
+            {
+                initialized = false;
+                students.Clear();
+                dgStudents.ItemsSource = null;
+                txtTotal.Text = txtActive.Text = txtInactive.Text = "—";
+                txtResults.Text = "Unable to load students";
+                Editor.Visibility = Visibility.Collapsed;
+                IsEnabled = false;
+                System.Diagnostics.Debug.WriteLine(ex.GetType().Name + ": " + ex.Message);
+                MessageBox.Show("Unable to load students. Check the database connection and students table, then reopen this module.",
+                    "Database Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void Filter_Changed(object sender, RoutedEventArgs e)
@@ -48,7 +68,7 @@ namespace DSMS.Views
             string search = txtSearchStudents.Text.Trim();
             ComboBoxItem item = cmbStatusFilter.SelectedItem as ComboBoxItem;
             string status = item == null ? "All statuses" : Convert.ToString(item.Content);
-            var filtered = sampleStudents.Where(s =>
+            var filtered = students.Where(s =>
                 (s.FullName.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 ||
                  s.NIC.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 ||
                  s.Phone.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0) &&
@@ -61,7 +81,7 @@ namespace DSMS.Views
         private void Students_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!initialized) return;
-            StudentPreview selected = dgStudents.SelectedItem as StudentPreview;
+            Student selected = dgStudents.SelectedItem as Student;
             Editor.Visibility = Visibility.Collapsed;
             btnEdit.IsEnabled = selected != null;
             btnHistory.IsEnabled = selected != null;
@@ -83,7 +103,7 @@ namespace DSMS.Views
 
         private void Edit_Click(object sender, RoutedEventArgs e)
         {
-            StudentPreview selected = dgStudents.SelectedItem as StudentPreview;
+            Student selected = dgStudents.SelectedItem as Student;
             if (selected == null) return;
             txtFullName.Text = selected.FullName;
             txtNIC.Text = selected.NIC;
@@ -121,18 +141,5 @@ namespace DSMS.Views
             MessageBox.Show("Status changes will be implemented in the functionality phase. No student was changed.", "UI Preview", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        public class StudentPreview
-        {
-            public int StudentId { get; set; }
-            public string FullName { get; set; }
-            public string NIC { get; set; }
-            public DateTime DateOfBirth { get; set; }
-            public string Gender { get; set; }
-            public string Phone { get; set; }
-            public string Email { get; set; }
-            public string Address { get; set; }
-            public DateTime RegistrationDate { get; set; }
-            public string Status { get; set; }
-        }
     }
 }
