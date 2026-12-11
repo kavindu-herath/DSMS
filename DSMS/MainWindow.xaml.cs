@@ -211,6 +211,22 @@ namespace DSMS
                 MainContent.Content = new StudentsView();
             }
 
+            else if (moduleName == "Instructors")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new InstructorsView();
+            }
 
             else
             {
