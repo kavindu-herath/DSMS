@@ -176,6 +176,23 @@ namespace DSMS
 
                 MainContent.Content = dashboard;
             }
+
+            else if (moduleName == "User Management")
+            {
+                if (!Session.CurrentUser.CanManageUsers())
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new UsersView();
+            }
+
             else
             {
                 ShowPlaceholder(moduleName);
