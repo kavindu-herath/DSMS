@@ -121,7 +121,7 @@
                 </Border>
             </UniformGrid>
             <Border Background="#FFF9E1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
-                <TextBlock Text="UI preview • Fictional sample students only. Database actions are not connected." TextWrapping="Wrap" FontSize="11" Foreground="#775B12"/>
+                <TextBlock Text="Database records • Registration, editing and status management are available. Student history integration is pending." TextWrapping="Wrap" FontSize="11" Foreground="#775B12"/>
             </Border>
             <Border BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="13">
                 <StackPanel>
@@ -231,10 +231,10 @@
                             </ComboBox>
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="Saving is disabled during the UI-only phase." Foreground="{StaticResource Muted}" FontSize="11" Margin="0,14,0,8"/>
+                    <TextBlock Text="Complete all required fields. Email is optional." Foreground="{StaticResource Muted}" FontSize="11" Margin="0,14,0,8"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="Cancel" Style="{StaticResource Action}" Click="Cancel_Click" Margin="0,0,8,0"/>
-                        <Button x:Name="btnSave" Content="Register Student" Style="{StaticResource Action}" Background="{StaticResource Yellow}" IsEnabled="False"/>
+                        <Button x:Name="btnSave" Content="Register Student" Style="{StaticResource Action}" Background="{StaticResource Yellow}" IsEnabled="False" Click="Save_Click"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

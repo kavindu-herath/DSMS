@@ -4,13 +4,18 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using DSMS.Helpers;
+using DSMS.Models;
+using DSMS.Services;
 
 namespace DSMS.Views
 {
     public partial class StudentsView : UserControl
     {
-        private readonly List<StudentPreview> sampleStudents = new List<StudentPreview>();
+        private readonly StudentService studentService = new StudentService();
+        private List<Student> students = new List<Student>();
         private bool initialized;
+        private bool registering;
+        private int editingStudentId;
 
         public StudentsView()
         {
@@ -26,16 +31,33 @@ namespace DSMS.Views
                 IsEnabled = false;
                 return;
             }
-            // Fictional display-only records, not valid registration data.
-            sampleStudents.Add(new StudentPreview { StudentId = 1, FullName = "Kamal Perera", NIC = "DEMO-NIC-01", Phone = "07X0000001", Gender = "Male", DateOfBirth = new DateTime(2000, 1, 10), RegistrationDate = DateTime.Today, Address = "Demo address 1", Status = "Active" });
-            sampleStudents.Add(new StudentPreview { StudentId = 2, FullName = "Nimal Silva", NIC = "DEMO-NIC-02", Phone = "07X0000002", Gender = "Male", DateOfBirth = new DateTime(2001, 2, 12), RegistrationDate = DateTime.Today, Address = "Demo address 2", Status = "Active" });
-            sampleStudents.Add(new StudentPreview { StudentId = 3, FullName = "Amaya Fernando", NIC = "DEMO-NIC-03", Phone = "07X0000003", Gender = "Female", DateOfBirth = new DateTime(2002, 3, 15), RegistrationDate = DateTime.Today, Address = "Demo address 3", Status = "Active" });
-            sampleStudents.Add(new StudentPreview { StudentId = 4, FullName = "Sahan Perera", NIC = "DEMO-NIC-04", Phone = "07X0000004", Gender = "Male", DateOfBirth = new DateTime(2000, 4, 20), RegistrationDate = DateTime.Today, Address = "Demo address 4", Status = "Inactive" });
-            initialized = true;
-            txtTotal.Text = sampleStudents.Count.ToString("D2");
-            txtActive.Text = sampleStudents.Count(s => s.Status == "Active").ToString("D2");
-            txtInactive.Text = sampleStudents.Count(s => s.Status == "Inactive").ToString("D2");
-            ApplyFilters();
+            LoadStudents();
+        }
+
+        private void LoadStudents()
+        {
+            try
+            {
+                students = studentService.GetAllStudents();
+                initialized = true;
+                txtTotal.Text = students.Count.ToString("D2");
+                txtActive.Text = students.Count(s => s.Status == "Active").ToString("D2");
+                txtInactive.Text = students.Count(s => s.Status == "Inactive").ToString("D2");
+                ApplyFilters();
+            }
+            catch (Exception ex)
+            {
+                initialized = false;
+                students.Clear();
+                dgStudents.ItemsSource = null;
+                txtTotal.Text = txtActive.Text = txtInactive.Text = "—";
+                txtResults.Text = "Unable to load students";
+                Editor.Visibility = Visibility.Collapsed;
+                IsEnabled = false;
+                System.Diagnostics.Debug.WriteLine(ex.GetType().Name + ": " + ex.Message);
+                MessageBox.Show("Unable to load students. Check the database connection and students table, then reopen this module.",
+                    "Database Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void Filter_Changed(object sender, RoutedEventArgs e)
@@ -48,20 +70,23 @@ namespace DSMS.Views
             string search = txtSearchStudents.Text.Trim();
             ComboBoxItem item = cmbStatusFilter.SelectedItem as ComboBoxItem;
             string status = item == null ? "All statuses" : Convert.ToString(item.Content);
-            var filtered = sampleStudents.Where(s =>
+            var filtered = students.Where(s =>
                 (s.FullName.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 ||
                  s.NIC.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 ||
                  s.Phone.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0) &&
                 (status == "All statuses" || s.Status == status)).ToList();
             Editor.Visibility = Visibility.Collapsed;
             dgStudents.ItemsSource = filtered;
+            dgStudents.SelectedItem = null;
+            btnEdit.IsEnabled = btnHistory.IsEnabled = btnStatus.IsEnabled = false;
+            btnStatus.Content = "Deactivate";
             txtResults.Text = filtered.Count + " student(s)";
         }
 
         private void Students_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!initialized) return;
-            StudentPreview selected = dgStudents.SelectedItem as StudentPreview;
+            Student selected = dgStudents.SelectedItem as Student;
             Editor.Visibility = Visibility.Collapsed;
             btnEdit.IsEnabled = selected != null;
             btnHistory.IsEnabled = selected != null;
@@ -71,6 +96,7 @@ namespace DSMS.Views
 
         private void Add_Click(object sender, RoutedEventArgs e)
         {
+            editingStudentId = 0;
             dgStudents.SelectedItem = null;
             txtFullName.Clear(); txtNIC.Clear(); txtPhone.Clear();
             txtEmail.Clear(); txtAddress.Clear();
@@ -83,8 +109,9 @@ namespace DSMS.Views
 
         private void Edit_Click(object sender, RoutedEventArgs e)
         {
-            StudentPreview selected = dgStudents.SelectedItem as StudentPreview;
+            Student selected = dgStudents.SelectedItem as Student;
             if (selected == null) return;
+            editingStudentId = selected.StudentId;
             txtFullName.Text = selected.FullName;
             txtNIC.Text = selected.NIC;
             txtPhone.Text = selected.Phone;
@@ -101,9 +128,65 @@ namespace DSMS.Views
         {
             txtEditorTitle.Text = title;
             btnSave.Content = buttonText;
+            registering = buttonText == "Register Student";
+            btnSave.IsEnabled = true;
             Editor.Visibility = Visibility.Visible;
             Editor.BringIntoView();
             txtFullName.Focus();
+        }
+
+        private void Save_Click(object sender, RoutedEventArgs e)
+        {
+            if (!initialized || Editor.Visibility != Visibility.Visible) return;
+            if (!registering && editingStudentId <= 0) return;
+            bool isNew = registering;
+            if (!dpDateOfBirth.SelectedDate.HasValue || !dpRegistrationDate.SelectedDate.HasValue)
+            {
+                MessageBox.Show("Select both dates.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var gender = cmbGender.SelectedItem as ComboBoxItem;
+            var status = cmbStatus.SelectedItem as ComboBoxItem;
+            Student student = new Student
+            {
+                StudentId = isNew ? 0 : editingStudentId,
+                FullName = txtFullName.Text,
+                NIC = txtNIC.Text,
+                DateOfBirth = dpDateOfBirth.SelectedDate.Value,
+                Gender = gender == null ? "" : Convert.ToString(gender.Content),
+                Phone = txtPhone.Text,
+                Email = txtEmail.Text,
+                Address = txtAddress.Text,
+                RegistrationDate = dpRegistrationDate.SelectedDate.Value,
+                Status = status == null ? "" : Convert.ToString(status.Content)
+            };
+            btnSave.IsEnabled = false;
+            try
+            {
+                if (isNew) studentService.RegisterStudent(student);
+                else studentService.UpdateStudent(student);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                btnSave.IsEnabled = true;
+                return;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.GetType().Name);
+                MessageBox.Show("Unable to confirm save. Reopen the module and check whether the changes were saved before retrying.", "Save Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                Editor.Visibility = Visibility.Collapsed;
+                LoadStudents();
+                return;
+            }
+            registering = false;
+            editingStudentId = 0;
+            Editor.Visibility = Visibility.Collapsed;
+            MessageBox.Show(isNew ? "Student registered successfully." : "Student updated successfully.", isNew ? "Registration" : "Update", MessageBoxButton.OK, MessageBoxImage.Information);
+            txtSearchStudents.Clear();
+            cmbStatusFilter.SelectedIndex = 0;
+            LoadStudents();
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
@@ -118,21 +201,34 @@ namespace DSMS.Views
 
         private void Status_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show("Status changes will be implemented in the functionality phase. No student was changed.", "UI Preview", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (!initialized) return;
+            Student selected = dgStudents.SelectedItem as Student;
+            if (selected == null) return;
+            string newStatus = selected.Status == "Active" ? "Inactive" : "Active";
+            string action = newStatus == "Active" ? "Activate" : "Deactivate";
+            if (MessageBox.Show(action + " " + selected.FullName + "?",
+                "Confirm Status Change", MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+            btnStatus.IsEnabled = false;
+            try
+            {
+                studentService.ChangeStudentStatus(selected.StudentId, selected.Status, newStatus);
+                MessageBox.Show("Student status updated successfully.", "Status Update",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Status Update", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.GetType().Name);
+                MessageBox.Show("Unable to confirm status change. Check the refreshed record before retrying.",
+                    "Status Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            LoadStudents();
         }
 
-        public class StudentPreview
-        {
-            public int StudentId { get; set; }
-            public string FullName { get; set; }
-            public string NIC { get; set; }
-            public DateTime DateOfBirth { get; set; }
-            public string Gender { get; set; }
-            public string Phone { get; set; }
-            public string Email { get; set; }
-            public string Address { get; set; }
-            public DateTime RegistrationDate { get; set; }
-            public string Status { get; set; }
-        }
     }
 }

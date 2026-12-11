@@ -105,7 +105,9 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="Models\InstructorOption.cs" />
+    <Compile Include="Models\Student.cs" />
     <Compile Include="Models\UserAccount.cs" />
+    <Compile Include="Services\StudentService.cs" />
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Views\DashboardView.xaml.cs">
       <DependentUpon>DashboardView.xaml</DependentUpon>
@@ -182,10 +184,10 @@
     <None Include="App.config" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Database\Schema.sql.txt" />
+    <Resource Include="Database\schema.sql.txt" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Database\Demo_Admin.sql.txt" />
+    <Resource Include="Database\demo_admin.sql.txt" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
