@@ -469,6 +469,44 @@ namespace DSMS.Services
             }
         }
 
+        // Add inside the existing UserService class.
+        public void ResetPassword(int userId, string password)
+        {
+            EnsureAdmin();
+            if (userId <= 0)
+                throw new ArgumentException("Invalid account.");
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 8 ||
+                System.Text.Encoding.UTF8.GetByteCount(password) > 72)
+                throw new ArgumentException("Use at least 8 characters and at most 72 UTF-8 bytes for the password.");
+
+            int actorId = Session.CurrentUser.UserId;
+            string hash = BCrypt.Net.BCrypt.HashPassword(password);
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+                using (var transaction = connection.BeginTransaction())
+                {
+                    using (var command = new MySqlCommand(@"SELECT user_id FROM users
+                WHERE user_id = @id AND role = 'Admin' AND status = 'Active'
+                FOR UPDATE", connection, transaction))
+                    {
+                        command.Parameters.AddWithValue("@id", actorId);
+                        if (command.ExecuteScalar() == null)
+                            throw new UnauthorizedAccessException("Your administrator access has changed. Sign in again.");
+                    }
+                    using (var command = new MySqlCommand(@"UPDATE users SET password_hash = @hash
+                WHERE user_id = @id", connection, transaction))
+                    {
+                        command.Parameters.AddWithValue("@hash", hash);
+                        command.Parameters.AddWithValue("@id", userId);
+                        if (command.ExecuteNonQuery() != 1)
+                            throw new ArgumentException("This account no longer exists.");
+                    }
+                    transaction.Commit();
+                }
+            }
+        }
+
 
     }
 }

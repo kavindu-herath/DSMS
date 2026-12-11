@@ -15,6 +15,7 @@ namespace DSMS.Views
         private bool initialized;
         private bool creatingUser;
         private int? editingUserId;
+        private int? resettingUserId;
 
         public UsersView()
         {
@@ -106,6 +107,7 @@ namespace DSMS.Views
                 MessageBox.Show("Unable to load available instructors.", "Database Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
+            resettingUserId = null;
             creatingUser = true;
             editingUserId = null;
             btnSave.IsEnabled = true;
@@ -129,6 +131,7 @@ namespace DSMS.Views
                 MessageBox.Show("Unable to load instructors.", "Database Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
+            resettingUserId = null;
             creatingUser = false;
             editingUserId = selected.UserId;
             txtFullName.Text = selected.FullName;
@@ -144,10 +147,11 @@ namespace DSMS.Views
         private void Reset_Click(object sender, RoutedEventArgs e)
         {
             UserAccount selected = dgUsers.SelectedItem as UserAccount;
-            if (selected == null) return;
+            if (selected == null || !initialized) return;
             creatingUser = false;
             editingUserId = null;
-            btnSave.IsEnabled = false;
+            resettingUserId = selected.UserId;
+            btnSave.IsEnabled = true;
             btnSave.Content = "Reset Password";
             OpenEditor("Reset password", "Set a new password for " + selected.Username + ".", false, true);
         }
@@ -202,7 +206,13 @@ namespace DSMS.Views
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            if (!initialized || (!creatingUser && !editingUserId.HasValue)) return;
+            if (!initialized) return;
+            if (resettingUserId.HasValue)
+            {
+                ResetSelectedPassword(sender, e);
+                return;
+            }
+            if (!creatingUser && !editingUserId.HasValue) return;
             bool isNew = creatingUser;
             if (isNew && txtPassword.Password != txtConfirmPassword.Password)
             {
@@ -251,10 +261,49 @@ namespace DSMS.Views
             MessageBox.Show(isNew ? "User account created successfully." : "User account updated successfully.", "Success");
         }
 
+        private void ResetSelectedPassword(object sender, RoutedEventArgs e)
+        {
+            if (txtPassword.Password != txtConfirmPassword.Password)
+            {
+                MessageBox.Show("Passwords do not match.", "Validation");
+                return;
+            }
+            if (MessageBox.Show("Reset this account's password?", "Confirm password reset",
+                MessageBoxButton.YesNo, MessageBoxImage.Question,
+                MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            try
+            {
+                btnSave.IsEnabled = false;
+                userService.ResetPassword(resettingUserId.Value, txtPassword.Password);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                btnSave.IsEnabled = true;
+                return;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                MessageBox.Show(ex.Message, "Permission Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                btnSave.IsEnabled = true;
+                return;
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Unable to reset the password. Check the database connection.",
+                    "Account Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                btnSave.IsEnabled = true;
+                return;
+            }
+            Cancel_Click(sender, e);
+            MessageBox.Show("Password reset successfully.", "Success");
+        }
+
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
             creatingUser = false;
             editingUserId = null;
+            resettingUserId = null;
             btnSave.IsEnabled = false;
             txtPassword.Clear(); txtConfirmPassword.Clear();
             Editor.Visibility = Visibility.Collapsed;
