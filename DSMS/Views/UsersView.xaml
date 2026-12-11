@@ -123,7 +123,7 @@
                 </Border>
             </UniformGrid>
             <Border Background="#FFF9E1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
-                <TextBlock Text="UI preview • Fictional sample accounts only. Database actions are not connected." TextWrapping="Wrap" FontSize="11" Foreground="#775B12"/>
+                <TextBlock Text="Database records • Accounts loaded from MySQL. Accounts can be created, edited, activated and deactivated. Password reset is available." TextWrapping="Wrap" FontSize="11" Foreground="#775B12"/>
             </Border>
             <Border BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="13">
                 <StackPanel>
@@ -225,10 +225,8 @@
                         </StackPanel>
                     </Grid>
                     <StackPanel x:Name="InstructorFields" Visibility="Collapsed">
-                        <TextBlock Text="Linked instructor (sample)" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="cmbInstructor">
-                            <ComboBoxItem Content="Demo Instructor"/>
-                        </ComboBox>
+                        <TextBlock Text="Linked instructor" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox x:Name="cmbInstructor" DisplayMemberPath="FullName" SelectedValuePath="InstructorId"/>
                     </StackPanel>
                     <Grid x:Name="PasswordFields">
                         <Grid.ColumnDefinitions>
@@ -244,10 +242,10 @@
                             <PasswordBox x:Name="txtConfirmPassword"/>
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="Saving is disabled during the UI-only phase." Foreground="{StaticResource Muted}" FontSize="11" Margin="0,14,0,8"/>
+                    <TextBlock Text="Passwords must contain at least 8 characters and no more than 72 UTF-8 bytes." Foreground="{StaticResource Muted}" FontSize="11" Margin="0,14,0,8"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="Cancel" Style="{StaticResource Action}" Click="Cancel_Click" Margin="0,0,8,0"/>
-                        <Button x:Name="btnSave" Content="Save User" Style="{StaticResource Action}" Background="{StaticResource Yellow}" IsEnabled="False"/>
+                        <Button x:Name="btnSave" Content="Save User" Style="{StaticResource Action}" Background="{StaticResource Yellow}" IsEnabled="False" Click="Save_Click"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
