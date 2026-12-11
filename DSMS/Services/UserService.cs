@@ -401,6 +401,74 @@ namespace DSMS.Services
             }
         }
 
+        // Add inside the existing UserService class.
+        public void ChangeUserStatus(int userId, string newStatus)
+        {
+            EnsureAdmin();
+            if (userId <= 0 || (newStatus != "Active" && newStatus != "Inactive"))
+                throw new ArgumentException("Invalid account or status.");
+
+            int actorId = Session.CurrentUser.UserId;
+            if (userId == actorId && newStatus == "Inactive")
+                throw new ArgumentException("You cannot deactivate your own account.");
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+                using (var transaction = connection.BeginTransaction())
+                {
+                    var activeAdmins = new List<int>();
+                    using (var command = new MySqlCommand(@"SELECT user_id FROM users
+                WHERE role = 'Admin' AND status = 'Active'
+                ORDER BY user_id FOR UPDATE", connection, transaction))
+                    using (var reader = command.ExecuteReader())
+                    {
+                        while (reader.Read()) activeAdmins.Add(reader.GetInt32("user_id"));
+                    }
+                    if (!activeAdmins.Contains(actorId))
+                        throw new UnauthorizedAccessException("Your administrator access has changed. Sign in again.");
+                    if (newStatus == "Inactive" && activeAdmins.Count == 1 && activeAdmins.Contains(userId))
+                        throw new ArgumentException("At least one active administrator is required.");
+
+                    string role;
+                    int? instructorId;
+                    using (var command = new MySqlCommand(@"SELECT role, instructor_id
+                FROM users WHERE user_id = @id FOR UPDATE", connection, transaction))
+                    {
+                        command.Parameters.AddWithValue("@id", userId);
+                        using (var reader = command.ExecuteReader())
+                        {
+                            if (!reader.Read())
+                                throw new ArgumentException("This account no longer exists.");
+                            role = reader.GetString("role");
+                            instructorId = reader["instructor_id"] == DBNull.Value
+                                ? (int?)null : reader.GetInt32("instructor_id");
+                        }
+                    }
+                    if (newStatus == "Active" && role == "Instructor")
+                    {
+                        if (!instructorId.HasValue)
+                            throw new ArgumentException("This account has no linked instructor.");
+                        using (var command = new MySqlCommand(@"SELECT instructor_id FROM instructors
+                    WHERE instructor_id = @id AND status = 'Active' FOR UPDATE", connection, transaction))
+                        {
+                            command.Parameters.AddWithValue("@id", instructorId.Value);
+                            if (command.ExecuteScalar() == null)
+                                throw new ArgumentException("The linked instructor must be active.");
+                        }
+                    }
+                    using (var command = new MySqlCommand(@"UPDATE users SET status = @status
+                WHERE user_id = @id", connection, transaction))
+                    {
+                        command.Parameters.AddWithValue("@status", newStatus);
+                        command.Parameters.AddWithValue("@id", userId);
+                        command.ExecuteNonQuery();
+                    }
+                    transaction.Commit();
+                }
+            }
+        }
+
 
     }
 }

@@ -155,8 +155,37 @@ namespace DSMS.Views
         private void Status_Click(object sender, RoutedEventArgs e)
         {
             UserAccount selected = dgUsers.SelectedItem as UserAccount;
-            if (selected == null) return;
-            MessageBox.Show("Status changes will be implemented in the functionality phase. No account was changed.", "UI Preview", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (selected == null || !initialized) return;
+            string newStatus = selected.Status == "Active" ? "Inactive" : "Active";
+            string action = newStatus == "Active" ? "Activate" : "Deactivate";
+            if (MessageBox.Show(action + " account " + selected.Username + "?",
+                "Confirm account status", MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                userService.ChangeUserStatus(selected.UserId, newStatus);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                MessageBox.Show(ex.Message, "Permission Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Unable to change account status. Check the database connection and try again.",
+                    "Account Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            Cancel_Click(sender, e);
+            LoadUsers();
+            MessageBox.Show("Account status updated successfully.", "Success");
         }
 
         private void Role_Changed(object sender, SelectionChangedEventArgs e)
