@@ -14,6 +14,7 @@ namespace DSMS.Views
         private readonly StudentService studentService = new StudentService();
         private List<Student> students = new List<Student>();
         private bool initialized;
+        private bool registering;
 
         public StudentsView()
         {
@@ -121,9 +122,60 @@ namespace DSMS.Views
         {
             txtEditorTitle.Text = title;
             btnSave.Content = buttonText;
+            registering = buttonText == "Register Student";
+            btnSave.IsEnabled = registering;
             Editor.Visibility = Visibility.Visible;
             Editor.BringIntoView();
             txtFullName.Focus();
+        }
+
+        private void Save_Click(object sender, RoutedEventArgs e)
+        {
+            if (!registering || !initialized) return;
+            if (!dpDateOfBirth.SelectedDate.HasValue || !dpRegistrationDate.SelectedDate.HasValue)
+            {
+                MessageBox.Show("Select both dates.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var gender = cmbGender.SelectedItem as ComboBoxItem;
+            var status = cmbStatus.SelectedItem as ComboBoxItem;
+            Student student = new Student
+            {
+                FullName = txtFullName.Text,
+                NIC = txtNIC.Text,
+                DateOfBirth = dpDateOfBirth.SelectedDate.Value,
+                Gender = gender == null ? "" : Convert.ToString(gender.Content),
+                Phone = txtPhone.Text,
+                Email = txtEmail.Text,
+                Address = txtAddress.Text,
+                RegistrationDate = dpRegistrationDate.SelectedDate.Value,
+                Status = status == null ? "" : Convert.ToString(status.Content)
+            };
+            btnSave.IsEnabled = false;
+            try
+            {
+                studentService.RegisterStudent(student);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                btnSave.IsEnabled = true;
+                return;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.GetType().Name);
+                MessageBox.Show("Unable to confirm registration. Reopen the module and check whether the student was saved before retrying.", "Registration Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                Editor.Visibility = Visibility.Collapsed;
+                LoadStudents();
+                return;
+            }
+            registering = false;
+            Editor.Visibility = Visibility.Collapsed;
+            MessageBox.Show("Student registered successfully.", "Registration", MessageBoxButton.OK, MessageBoxImage.Information);
+            txtSearchStudents.Clear();
+            cmbStatusFilter.SelectedIndex = 0;
+            LoadStudents();
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)

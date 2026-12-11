@@ -103,5 +103,78 @@ namespace DSMS.Services
 
             return students;
         }
+
+        public void RegisterStudent(Student student)
+        {
+            EnsurePermission();
+            ValidateStudent(student);
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+                string query = @"INSERT INTO students
+                    (full_name, nic, date_of_birth, gender, phone, email,
+                     address, registration_date, status)
+                    VALUES (@name, @nic, @dob, @gender, @phone, @email,
+                            @address, @registered, @status)";
+                using (var command = new MySqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@name", student.FullName);
+                    command.Parameters.AddWithValue("@nic", student.NIC);
+                    command.Parameters.AddWithValue("@dob", student.DateOfBirth.Date);
+                    command.Parameters.AddWithValue("@gender", student.Gender);
+                    command.Parameters.AddWithValue("@phone", student.Phone);
+                    command.Parameters.AddWithValue("@email", string.IsNullOrEmpty(student.Email) ? (object)DBNull.Value : student.Email);
+                    command.Parameters.AddWithValue("@address", student.Address);
+                    command.Parameters.AddWithValue("@registered", student.RegistrationDate.Date);
+                    command.Parameters.AddWithValue("@status", student.Status);
+                    try { command.ExecuteNonQuery(); }
+                    catch (MySqlException ex)
+                    {
+                        if (ex.Number == 1062)
+                            throw new ArgumentException("This NIC is already registered.");
+                        throw;
+                    }
+                }
+            }
+        }
+
+        private void ValidateStudent(Student student)
+        {
+            if (student == null) throw new ArgumentException("Student details are required.");
+            student.FullName = (student.FullName ?? "").Trim();
+            student.NIC = (student.NIC ?? "").Trim().ToUpperInvariant();
+            student.Phone = (student.Phone ?? "").Trim();
+            student.Email = (student.Email ?? "").Trim();
+            student.Address = (student.Address ?? "").Trim();
+            if (student.FullName.Length == 0 || student.FullName.Length > 150)
+                throw new ArgumentException("Enter a valid full name (maximum 150 characters).");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(student.NIC, @"\A(?:[0-9]{9}[VX]|[0-9]{12})\z"))
+                throw new ArgumentException("Enter a valid NIC format: 9 digits and V/X, or 12 digits.");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(student.Phone, @"\A(?:0[0-9]{9}|\+94[0-9]{9})\z"))
+                throw new ArgumentException("Enter a 10-digit local phone number or +94 followed by 9 digits.");
+            if (student.DateOfBirth.Date >= DateTime.Today || student.DateOfBirth.Year < 1900)
+                throw new ArgumentException("Enter a valid date of birth.");
+            if (student.RegistrationDate.Date < student.DateOfBirth.Date || student.RegistrationDate.Date > DateTime.Today)
+                throw new ArgumentException("Enter a valid registration date, not in the future.");
+            if (student.Gender != "Male" && student.Gender != "Female" && student.Gender != "Other")
+                throw new ArgumentException("Select a gender.");
+            if (student.Status != "Active" && student.Status != "Inactive")
+                throw new ArgumentException("Select a valid status.");
+            if (student.Address.Length == 0 || student.Address.Length > 255)
+                throw new ArgumentException("Enter an address (maximum 255 characters).");
+            if (student.Email.Length > 0)
+            {
+                if (student.Email.Length > 150) throw new ArgumentException("Email is too long.");
+                try
+                {
+                    var email = new System.Net.Mail.MailAddress(student.Email);
+                    if (email.Address != student.Email || !email.Host.Contains("."))
+                        throw new FormatException();
+                }
+                catch (FormatException) { throw new ArgumentException("Enter a valid email address."); }
+            }
+        }
+
+
     }
 }
