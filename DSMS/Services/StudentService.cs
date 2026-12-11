@@ -175,6 +175,56 @@ namespace DSMS.Services
             }
         }
 
+        public void UpdateStudent(Student student)
+        {
+            EnsurePermission();
+            ValidateStudent(student);
+            if (student.StudentId <= 0) throw new ArgumentException("Select a valid student.");
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+                string query = @"UPDATE students SET
+                    full_name = @name, nic = @nic, date_of_birth = @dob,
+                    gender = @gender, phone = @phone, email = @email,
+                    address = @address, registration_date = @registered,
+                    status = @status WHERE student_id = @id";
+                using (var command = new MySqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@id", student.StudentId);
+                    command.Parameters.AddWithValue("@name", student.FullName);
+                    command.Parameters.AddWithValue("@nic", student.NIC);
+                    command.Parameters.AddWithValue("@dob", student.DateOfBirth.Date);
+                    command.Parameters.AddWithValue("@gender", student.Gender);
+                    command.Parameters.AddWithValue("@phone", student.Phone);
+                    command.Parameters.AddWithValue("@email", string.IsNullOrEmpty(student.Email) ? (object)DBNull.Value : student.Email);
+                    command.Parameters.AddWithValue("@address", student.Address);
+                    command.Parameters.AddWithValue("@registered", student.RegistrationDate.Date);
+                    command.Parameters.AddWithValue("@status", student.Status);
+                    try
+                    {
+                        int affected = command.ExecuteNonQuery();
+                        if (affected == 0)
+                        {
+                            using (var check = new MySqlCommand(
+                                "SELECT COUNT(*) FROM students WHERE student_id = @id", connection))
+                            {
+                                check.Parameters.AddWithValue("@id", student.StudentId);
+                                if (Convert.ToInt32(check.ExecuteScalar()) == 0)
+                                    throw new ArgumentException("Student no longer exists. Reopen the module.");
+                            }
+                        }
+                    }
+                    catch (MySqlException ex)
+                    {
+                        if (ex.Number == 1062)
+                            throw new ArgumentException("This NIC is already registered.");
+                        throw;
+                    }
+                }
+            }
+        }
+
+
 
     }
 }

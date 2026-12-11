@@ -15,6 +15,7 @@ namespace DSMS.Views
         private List<Student> students = new List<Student>();
         private bool initialized;
         private bool registering;
+        private int editingStudentId;
 
         public StudentsView()
         {
@@ -92,6 +93,7 @@ namespace DSMS.Views
 
         private void Add_Click(object sender, RoutedEventArgs e)
         {
+            editingStudentId = 0;
             dgStudents.SelectedItem = null;
             txtFullName.Clear(); txtNIC.Clear(); txtPhone.Clear();
             txtEmail.Clear(); txtAddress.Clear();
@@ -106,6 +108,7 @@ namespace DSMS.Views
         {
             Student selected = dgStudents.SelectedItem as Student;
             if (selected == null) return;
+            editingStudentId = selected.StudentId;
             txtFullName.Text = selected.FullName;
             txtNIC.Text = selected.NIC;
             txtPhone.Text = selected.Phone;
@@ -123,7 +126,7 @@ namespace DSMS.Views
             txtEditorTitle.Text = title;
             btnSave.Content = buttonText;
             registering = buttonText == "Register Student";
-            btnSave.IsEnabled = registering;
+            btnSave.IsEnabled = true;
             Editor.Visibility = Visibility.Visible;
             Editor.BringIntoView();
             txtFullName.Focus();
@@ -131,7 +134,9 @@ namespace DSMS.Views
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            if (!registering || !initialized) return;
+            if (!initialized || Editor.Visibility != Visibility.Visible) return;
+            if (!registering && editingStudentId <= 0) return;
+            bool isNew = registering;
             if (!dpDateOfBirth.SelectedDate.HasValue || !dpRegistrationDate.SelectedDate.HasValue)
             {
                 MessageBox.Show("Select both dates.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -141,6 +146,7 @@ namespace DSMS.Views
             var status = cmbStatus.SelectedItem as ComboBoxItem;
             Student student = new Student
             {
+                StudentId = isNew ? 0 : editingStudentId,
                 FullName = txtFullName.Text,
                 NIC = txtNIC.Text,
                 DateOfBirth = dpDateOfBirth.SelectedDate.Value,
@@ -154,7 +160,8 @@ namespace DSMS.Views
             btnSave.IsEnabled = false;
             try
             {
-                studentService.RegisterStudent(student);
+                if (isNew) studentService.RegisterStudent(student);
+                else studentService.UpdateStudent(student);
             }
             catch (ArgumentException ex)
             {
@@ -165,14 +172,15 @@ namespace DSMS.Views
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine(ex.GetType().Name);
-                MessageBox.Show("Unable to confirm registration. Reopen the module and check whether the student was saved before retrying.", "Registration Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("Unable to confirm save. Reopen the module and check whether the changes were saved before retrying.", "Save Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 Editor.Visibility = Visibility.Collapsed;
                 LoadStudents();
                 return;
             }
             registering = false;
+            editingStudentId = 0;
             Editor.Visibility = Visibility.Collapsed;
-            MessageBox.Show("Student registered successfully.", "Registration", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(isNew ? "Student registered successfully." : "Student updated successfully.", isNew ? "Registration" : "Update", MessageBoxButton.OK, MessageBoxImage.Information);
             txtSearchStudents.Clear();
             cmbStatusFilter.SelectedIndex = 0;
             LoadStudents();
