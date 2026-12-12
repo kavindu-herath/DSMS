@@ -110,5 +110,150 @@ namespace DSMS.Services
 
             return vehicles;
         }
+        private void ValidateVehicle(Vehicle vehicle)
+        {
+            if (vehicle == null)
+            {
+                throw new ArgumentException(
+                    "Vehicle details are required.");
+            }
+
+            vehicle.RegistrationNumber =
+                (vehicle.RegistrationNumber ?? "").Trim().ToUpperInvariant();
+
+            vehicle.Brand =
+                (vehicle.Brand ?? "").Trim();
+
+            vehicle.Model =
+                (vehicle.Model ?? "").Trim();
+
+            vehicle.VehicleCategory =
+                (vehicle.VehicleCategory ?? "").Trim().ToUpperInvariant();
+
+            if (string.IsNullOrWhiteSpace(vehicle.RegistrationNumber))
+            {
+                throw new ArgumentException(
+                    "Registration number is required.");
+            }
+
+            if (vehicle.RegistrationNumber.Length > 30)
+            {
+                throw new ArgumentException(
+                    "Registration number is too long.");
+            }
+
+            if (string.IsNullOrWhiteSpace(vehicle.Brand) ||
+                vehicle.Brand.Length > 80)
+            {
+                throw new ArgumentException(
+                    "Enter a valid vehicle brand.");
+            }
+
+            if (string.IsNullOrWhiteSpace(vehicle.Model) ||
+                vehicle.Model.Length > 80)
+            {
+                throw new ArgumentException(
+                    "Enter a valid vehicle model.");
+            }
+
+            if (string.IsNullOrWhiteSpace(vehicle.VehicleCategory) ||
+                vehicle.VehicleCategory.Length > 30)
+            {
+                throw new ArgumentException(
+                    "Enter a valid vehicle category.");
+            }
+
+            if (vehicle.Transmission != "Manual" &&
+                vehicle.Transmission != "Automatic")
+            {
+                throw new ArgumentException(
+                    "Select a valid transmission.");
+            }
+
+            if (vehicle.Status != "Available" &&
+                vehicle.Status != "Maintenance" &&
+                vehicle.Status != "Inactive")
+            {
+                throw new ArgumentException(
+                    "Select a valid vehicle status.");
+            }
+        }
+
+        public void RegisterVehicle(Vehicle vehicle)
+        {
+            EnsureAdmin();
+
+            ValidateVehicle(vehicle);
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string query = @"
+            INSERT INTO vehicles
+            (
+                registration_number,
+                brand,
+                model,
+                vehicle_category,
+                transmission,
+                status
+            )
+            VALUES
+            (
+                @registration,
+                @brand,
+                @model,
+                @category,
+                @transmission,
+                @status
+            )";
+
+                using (var command =
+                    new MySqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@registration",
+                        vehicle.RegistrationNumber);
+
+                    command.Parameters.AddWithValue(
+                        "@brand",
+                        vehicle.Brand);
+
+                    command.Parameters.AddWithValue(
+                        "@model",
+                        vehicle.Model);
+
+                    command.Parameters.AddWithValue(
+                        "@category",
+                        vehicle.VehicleCategory);
+
+                    command.Parameters.AddWithValue(
+                        "@transmission",
+                        vehicle.Transmission);
+
+                    command.Parameters.AddWithValue(
+                        "@status",
+                        vehicle.Status);
+
+                    try
+                    {
+                        command.ExecuteNonQuery();
+                    }
+                    catch (MySqlException ex)
+                    {
+                        if (ex.Number == 1062)
+                        {
+                            throw new InvalidOperationException(
+                                "This registration number already exists.");
+                        }
+
+                        throw;
+                    }
+                }
+            }
+        }
+
     }
+
 }

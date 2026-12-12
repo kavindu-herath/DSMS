@@ -11,7 +11,7 @@ namespace DSMS.Views
 {
     public partial class VehiclesView : UserControl
     {
-        // Temporary UI sample data only. Replace this with VehicleService in the next phase.
+       
         private List<Vehicle> vehicles = new List<Vehicle>();
 
         private readonly VehicleService vehicleService = new VehicleService();
@@ -19,7 +19,7 @@ namespace DSMS.Views
         private bool refreshing;
         private Vehicle editingVehicle;
         private bool statusOnly;
-        private int nextId = 1;
+        
 
         public VehiclesView()
         {
@@ -34,7 +34,9 @@ namespace DSMS.Views
 
         private bool CanEdit()
         {
-            return false;
+            return initialized &&
+                   Session.CurrentUser != null &&
+                   Session.CurrentUser.GetRole() == "Admin";
         }
 
         private void UserControl_Loaded(
@@ -97,22 +99,6 @@ namespace DSMS.Views
                     MessageBoxImage.Error);
             }
         }
-
-        private void AddSample(string registration, string brand, string model,
-            string category, string transmission, string status)
-        {
-            vehicles.Add(new Vehicle
-            {
-                VehicleId = nextId++,
-                RegistrationNumber = registration,
-                Brand = brand,
-                Model = model,
-                VehicleCategory = category,
-                Transmission = transmission,
-                Status = status
-            });
-        }
-
         private void RefreshView()
         {
             refreshing = true;
@@ -180,11 +166,15 @@ namespace DSMS.Views
 
         private void Vehicles_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (!initialized) return;
+            if (!initialized)
+            {
+                return;
+            }
+
             CloseEditor();
-            bool selected = dgVehicles.SelectedItem is Vehicle;
-            btnEdit.IsEnabled = CanEdit() && selected;
-            btnStatus.IsEnabled = CanEdit() && selected;
+
+            btnEdit.IsEnabled = false;
+            btnStatus.IsEnabled = false;
         }
 
         private void Add_Click(object sender, RoutedEventArgs e)
@@ -195,7 +185,7 @@ namespace DSMS.Views
             statusOnly = false;
             DetailFields.Visibility = Visibility.Visible;
             txtEditorTitle.Text = "Register Vehicle";
-            txtEditorHint.Text = "Add a temporary vehicle record for UI testing.";
+            txtEditorHint.Text ="Enter vehicle details to register a new vehicle.";
             txtRegistrationNumber.Clear();
             txtBrand.Clear();
             txtModel.Clear();
@@ -248,64 +238,77 @@ namespace DSMS.Views
             Editor.BringIntoView();
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private void Save_Click(
+     object sender, RoutedEventArgs e)
         {
-            if (!CanEdit() || Editor.Visibility != Visibility.Visible) return;
-            string status = ComboValue(cmbStatus);
-            if (status != "Available" && status != "Maintenance" && status != "Inactive")
+            if (!CanEdit() ||
+                Editor.Visibility != Visibility.Visible)
             {
-                ShowValidation("Select a valid status.");
                 return;
             }
 
-            if (statusOnly)
+            if (editingVehicle != null || statusOnly)
             {
-                if (editingVehicle == null) return;
-                if (editingVehicle.Status == status)
-                {
-                    CloseEditor();
-                    return;
-                }
-                if (MessageBox.Show("Change this sample vehicle's status to " + status + "?",
-                    "Confirm Status", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-                editingVehicle.Status = status;
+                ShowValidation(
+                    "Editing and status updates are not available yet.");
+                return;
             }
-            else
+
+            try
             {
-                string registration = txtRegistrationNumber.Text.Trim().ToUpperInvariant();
-                string brand = txtBrand.Text.Trim();
-                string model = txtModel.Text.Trim();
-                string category = txtVehicleCategory.Text.Trim().ToUpperInvariant();
-                string transmission = ComboValue(cmbTransmission);
-                if (registration.Length == 0 || brand.Length == 0 || model.Length == 0 || category.Length == 0)
+                Vehicle vehicle = new Vehicle
                 {
-                    ShowValidation("Complete all vehicle details.");
-                    return;
-                }
-                if (transmission != "Manual" && transmission != "Automatic")
-                {
-                    ShowValidation("Select a valid transmission.");
-                    return;
-                }
-                if (vehicles.Any(v => v != editingVehicle && string.Equals(v.RegistrationNumber,
-                    registration, StringComparison.OrdinalIgnoreCase)))
-                {
-                    ShowValidation("A sample vehicle with this registration already exists.");
-                    return;
-                }
-                if (editingVehicle == null)
-                    AddSample(registration, brand, model, category, transmission, status);
-                else
-                {
-                    editingVehicle.RegistrationNumber = registration;
-                    editingVehicle.Brand = brand;
-                    editingVehicle.Model = model;
-                    editingVehicle.VehicleCategory = category;
-                    editingVehicle.Transmission = transmission;
-                }
-            } 
-            CloseEditor();
-            RefreshView();
+                    RegistrationNumber =
+                        txtRegistrationNumber.Text,
+
+                    Brand =
+                        txtBrand.Text,
+
+                    Model =
+                        txtModel.Text,
+
+                    VehicleCategory =
+                        txtVehicleCategory.Text,
+
+                    Transmission =
+                        ComboValue(cmbTransmission),
+
+                    Status =
+                        ComboValue(cmbStatus)
+                };
+
+                vehicleService.RegisterVehicle(vehicle);
+
+                MessageBox.Show(
+                    "Vehicle registered successfully.",
+                    "Success",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                CloseEditor();
+
+                LoadVehicles();
+            }
+            catch (ArgumentException ex)
+            {
+                ShowValidation(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ShowValidation(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                ShowValidation(ex.Message);
+            }
+            catch (Exception)
+            {
+                MessageBox.Show(
+                    "Unable to register vehicle. Check the database connection.",
+                    "Database Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
         private void ShowValidation(string message)
