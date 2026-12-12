@@ -241,6 +241,23 @@ namespace DSMS
                 }
             }
 
+            else if (moduleName == "Lesson Bookings")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new BookingsView();
+            }
+
             else if (moduleName == "My Profile")
             {
                 if (currentRole != "Instructor")
