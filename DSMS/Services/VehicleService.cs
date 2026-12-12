@@ -252,5 +252,76 @@ namespace DSMS.Services
             }
         }
 
+        public void UpdateVehicle(Vehicle vehicle)
+        {
+            EnsureAdmin();
+
+            ValidateVehicle(vehicle);
+
+            if (vehicle.VehicleId <= 0)
+            {
+                throw new ArgumentException(
+                    "Invalid vehicle ID.");
+            }
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string query = @"
+            UPDATE vehicles
+            SET
+                registration_number = @registration,
+                brand = @brand,
+                model = @model,
+                vehicle_category = @category,
+                transmission = @transmission
+            WHERE vehicle_id = @id";
+
+                using (var command =
+                    new MySqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@registration", vehicle.RegistrationNumber);
+
+                    command.Parameters.AddWithValue(
+                        "@brand", vehicle.Brand);
+
+                    command.Parameters.AddWithValue(
+                        "@model", vehicle.Model);
+
+                    command.Parameters.AddWithValue(
+                        "@category", vehicle.VehicleCategory);
+
+                    command.Parameters.AddWithValue(
+                        "@transmission", vehicle.Transmission);
+
+                    command.Parameters.AddWithValue(
+                        "@id", vehicle.VehicleId);
+
+                    try
+                    {
+                        int rows = command.ExecuteNonQuery();
+
+                        if (rows == 0)
+                        {
+                            throw new InvalidOperationException(
+                                "Vehicle not found or no changes were made.");
+                        }
+                    }
+                    catch (MySqlException ex)
+                    {
+                        if (ex.Number == 1062)
+                        {
+                            throw new InvalidOperationException(
+                                "This registration number already exists.");
+                        }
+
+                        throw;
+                    }
+                }
+            }
+        }
+
     }
 }

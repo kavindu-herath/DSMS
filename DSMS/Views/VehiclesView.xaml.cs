@@ -164,8 +164,7 @@ namespace DSMS.Views
             txtResults.Text = filtered.Count + " vehicle(s)";
         }
 
-        private void Vehicles_SelectionChanged(
-      object sender, SelectionChangedEventArgs e)
+        private void Vehicles_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!initialized)
             {
@@ -174,7 +173,12 @@ namespace DSMS.Views
 
             CloseEditor();
 
-            btnEdit.IsEnabled = false;
+            bool selected =
+                dgVehicles.SelectedItem is Vehicle;
+
+            btnEdit.IsEnabled =
+                CanEdit() && selected;
+
             btnStatus.IsEnabled = false;
         }
 
@@ -186,7 +190,7 @@ namespace DSMS.Views
             statusOnly = false;
             DetailFields.Visibility = Visibility.Visible;
             txtEditorTitle.Text = "Register Vehicle";
-            txtEditorHint.Text = "Add a temporary vehicle record for UI testing.";
+            txtEditorHint.Text = "Enter vehicle details to register a new vehicle.";
             txtRegistrationNumber.Clear();
             txtBrand.Clear();
             txtModel.Clear();
@@ -239,8 +243,7 @@ namespace DSMS.Views
             Editor.BringIntoView();
         }
 
-        private void Save_Click(
-     object sender, RoutedEventArgs e)
+        private void Save_Click(object sender, RoutedEventArgs e)
         {
             if (!CanEdit() ||
                 Editor.Visibility != Visibility.Visible)
@@ -248,10 +251,10 @@ namespace DSMS.Views
                 return;
             }
 
-            if (editingVehicle != null || statusOnly)
+            if (statusOnly)
             {
                 ShowValidation(
-                    "Editing and status updates are not available yet.");
+                    "Status updates are not available yet.");
                 return;
             }
 
@@ -259,14 +262,16 @@ namespace DSMS.Views
             {
                 Vehicle vehicle = new Vehicle
                 {
+                    VehicleId = editingVehicle == null
+                        ? 0
+                        : editingVehicle.VehicleId,
+
                     RegistrationNumber =
                         txtRegistrationNumber.Text,
 
-                    Brand =
-                        txtBrand.Text,
+                    Brand = txtBrand.Text,
 
-                    Model =
-                        txtModel.Text,
+                    Model = txtModel.Text,
 
                     VehicleCategory =
                         txtVehicleCategory.Text,
@@ -274,17 +279,31 @@ namespace DSMS.Views
                     Transmission =
                         ComboValue(cmbTransmission),
 
-                    Status =
-                        ComboValue(cmbStatus)
+                    Status = editingVehicle == null
+                        ? ComboValue(cmbStatus)
+                        : editingVehicle.Status
                 };
 
-                vehicleService.RegisterVehicle(vehicle);
+                if (editingVehicle == null)
+                {
+                    vehicleService.RegisterVehicle(vehicle);
 
-                MessageBox.Show(
-                    "Vehicle registered successfully.",
-                    "Success",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                    MessageBox.Show(
+                        "Vehicle registered successfully.",
+                        "Success",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+                else
+                {
+                    vehicleService.UpdateVehicle(vehicle);
+
+                    MessageBox.Show(
+                        "Vehicle updated successfully.",
+                        "Success",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
 
                 CloseEditor();
 
@@ -305,7 +324,7 @@ namespace DSMS.Views
             catch (Exception)
             {
                 MessageBox.Show(
-                    "Unable to register vehicle. Check the database connection.",
+                    "Unable to save vehicle details.",
                     "Database Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
