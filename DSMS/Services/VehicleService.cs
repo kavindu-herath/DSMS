@@ -322,6 +322,73 @@ namespace DSMS.Services
                 }
             }
         }
+        public void ChangeVehicleStatus(
+    int vehicleId,
+    string expectedStatus,
+    string newStatus)
+        {
+            EnsureAdmin();
+
+            if (vehicleId <= 0)
+            {
+                throw new ArgumentException(
+                    "Invalid vehicle ID.");
+            }
+
+            if (newStatus != "Available" &&
+                newStatus != "Maintenance" &&
+                newStatus != "Inactive")
+            {
+                throw new ArgumentException(
+                    "Invalid vehicle status.");
+            }
+
+            if (expectedStatus != "Available" &&
+                expectedStatus != "Maintenance" &&
+                expectedStatus != "Inactive")
+            {
+                throw new ArgumentException(
+                    "Invalid current vehicle status.");
+            }
+
+            if (expectedStatus == newStatus)
+            {
+                throw new ArgumentException(
+                    "Select a different status.");
+            }
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string query = @"
+            UPDATE vehicles
+            SET status = @newStatus
+            WHERE vehicle_id = @id
+            AND status = @expectedStatus";
+
+                using (var command =
+                    new MySqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@newStatus", newStatus);
+
+                    command.Parameters.AddWithValue(
+                        "@id", vehicleId);
+
+                    command.Parameters.AddWithValue(
+                        "@expectedStatus", expectedStatus);
+
+                    int rows = command.ExecuteNonQuery();
+
+                    if (rows == 0)
+                    {
+                        throw new InvalidOperationException(
+                            "Vehicle status has changed or vehicle was not found. Reopen Vehicles and try again.");
+                    }
+                }
+            }
+        }
 
     }
 }

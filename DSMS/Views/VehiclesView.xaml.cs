@@ -164,7 +164,8 @@ namespace DSMS.Views
             txtResults.Text = filtered.Count + " vehicle(s)";
         }
 
-        private void Vehicles_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void Vehicles_SelectionChanged(
+    object sender, SelectionChangedEventArgs e)
         {
             if (!initialized)
             {
@@ -179,9 +180,9 @@ namespace DSMS.Views
             btnEdit.IsEnabled =
                 CanEdit() && selected;
 
-            btnStatus.IsEnabled = false;
+            btnStatus.IsEnabled =
+                CanEdit() && selected;
         }
-
         private void Add_Click(object sender, RoutedEventArgs e)
         {
             if (!CanEdit()) return;
@@ -226,24 +227,53 @@ namespace DSMS.Views
             Editor.BringIntoView();
         }
 
-        private void Status_Click(object sender, RoutedEventArgs e)
+        private void Status_Click(
+    object sender, RoutedEventArgs e)
         {
-            if (!CanEdit()) return;
-            Vehicle selected = dgVehicles.SelectedItem as Vehicle;
-            if (selected == null) return;
+            if (!CanEdit())
+            {
+                return;
+            }
+
+            Vehicle selected =
+                dgVehicles.SelectedItem as Vehicle;
+
+            if (selected == null)
+            {
+                return;
+            }
+
             editingVehicle = selected;
+
             statusOnly = true;
-            DetailFields.Visibility = Visibility.Collapsed;
-            txtEditorTitle.Text = "Change Vehicle Status";
-            txtEditorHint.Text = selected.RegistrationNumber + " - Current status: " + selected.Status;
-            SelectComboValue(cmbStatus, selected.Status);
+
+            DetailFields.Visibility =
+                Visibility.Collapsed;
+
+            txtEditorTitle.Text =
+                "Change Vehicle Status";
+
+            txtEditorHint.Text =
+                selected.RegistrationNumber +
+                " - Current status: " +
+                selected.Status;
+
+            SelectComboValue(
+                cmbStatus, selected.Status);
+
             cmbStatus.IsEnabled = true;
-            btnSave.Content = "Update Status";
-            Editor.Visibility = Visibility.Visible;
+
+            btnSave.Content =
+                "Update Status";
+
+            Editor.Visibility =
+                Visibility.Visible;
+
             Editor.BringIntoView();
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private void Save_Click(
+     object sender, RoutedEventArgs e)
         {
             if (!CanEdit() ||
                 Editor.Visibility != Visibility.Visible)
@@ -251,15 +281,62 @@ namespace DSMS.Views
                 return;
             }
 
-            if (statusOnly)
-            {
-                ShowValidation(
-                    "Status updates are not available yet.");
-                return;
-            }
-
             try
             {
+                // Change Vehicle Status
+
+                if (statusOnly)
+                {
+                    if (editingVehicle == null)
+                    {
+                        return;
+                    }
+
+                    string newStatus =
+                        ComboValue(cmbStatus);
+
+                    if (newStatus == editingVehicle.Status)
+                    {
+                        ShowValidation(
+                            "Select a different status.");
+
+                        return;
+                    }
+
+                    MessageBoxResult result =
+                        MessageBox.Show(
+                            "Change vehicle status to " +
+                            newStatus + "?",
+                            "Confirm Status Change",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Question);
+
+                    if (result != MessageBoxResult.Yes)
+                    {
+                        return;
+                    }
+
+                    vehicleService.ChangeVehicleStatus(
+                        editingVehicle.VehicleId,
+                        editingVehicle.Status,
+                        newStatus);
+
+                    MessageBox.Show(
+                        "Vehicle status updated successfully.",
+                        "Success",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+
+                    CloseEditor();
+
+                    LoadVehicles();
+
+                    return;
+                }
+
+
+                // Register or Edit Vehicle
+
                 Vehicle vehicle = new Vehicle
                 {
                     VehicleId = editingVehicle == null
@@ -269,9 +346,11 @@ namespace DSMS.Views
                     RegistrationNumber =
                         txtRegistrationNumber.Text,
 
-                    Brand = txtBrand.Text,
+                    Brand =
+                        txtBrand.Text,
 
-                    Model = txtModel.Text,
+                    Model =
+                        txtModel.Text,
 
                     VehicleCategory =
                         txtVehicleCategory.Text,
@@ -324,7 +403,7 @@ namespace DSMS.Views
             catch (Exception)
             {
                 MessageBox.Show(
-                    "Unable to save vehicle details.",
+                    "Unable to save vehicle changes.",
                     "Database Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
