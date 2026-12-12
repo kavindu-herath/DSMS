@@ -204,10 +204,10 @@ namespace DSMS.Services
                         // Validate and lock student
 
                         const string studentSql = @"
-                            SELECT status
-                            FROM students
-                            WHERE student_id = @studentId
-                            FOR UPDATE";
+                                SELECT status, registration_date
+                                FROM students
+                                WHERE student_id = @studentId
+                                FOR UPDATE";
 
                         using (var command =
                             new MySqlCommand(
@@ -219,16 +219,25 @@ namespace DSMS.Services
                                 "@studentId",
                                 enrollment.StudentId);
 
-                            object status =
-                                command.ExecuteScalar();
+                            using (var reader = command.ExecuteReader())
+                        {
+                    if (!reader.Read() ||
+                        reader.GetString("status") != "Active")
+                    {
+                        throw new InvalidOperationException(
+                            "The selected student is not active.");
+                    }
 
-                            if (status == null ||
-                                Convert.ToString(status)
-                                    != "Active")
-                            {
-                                throw new InvalidOperationException(
-                                    "The selected student is not active.");
-                            }
+                    DateTime registrationDate =
+                        reader.GetDateTime("registration_date").Date;
+
+                    if (enrollment.EnrollmentDate.Date <
+                        registrationDate)
+                    {
+                        throw new ArgumentException(
+                            "Enrollment date cannot be earlier than the student's registration date.");
+                    }
+                }
                         }
 
                         // Load and lock current package details

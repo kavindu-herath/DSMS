@@ -1,13 +1,14 @@
-
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using DSMS.Helpers;
 using DSMS.Models;
 using DSMS.Services;
+using MySql.Data.MySqlClient;
 
 namespace DSMS.Views
 {
@@ -68,6 +69,50 @@ namespace DSMS.Views
 
         // Load actual MySQL records
 
+        private void RefreshDatabase_Click(
+                    object sender, RoutedEventArgs e)
+                {
+                    if (!ready || !CanManageEnrollments())
+                        return;
+
+                    LoadDatabaseData();
+                }
+
+
+                private static void LogDatabaseFailure(
+            string operation,
+            Exception ex)
+        {
+            MySqlException mysql =
+                ex as MySqlException;
+
+            if (mysql == null)
+            {
+                mysql =
+                    ex.InnerException as MySqlException;
+            }
+
+            try
+            {
+                Trace.TraceError(
+                    "Enrollment operation={0}; " +
+                    "utc={1:O}; type={2}; mysqlCode={3}",
+                    operation,
+                    DateTime.UtcNow,
+                    ex.GetType().Name,
+                    mysql == null
+                        ? "n/a"
+                        : mysql.Number.ToString(
+                            CultureInfo.InvariantCulture));
+
+                Trace.Flush();
+            }
+            catch
+            {
+                // Logging failures must not block recovery.
+            }
+        }
+
         private bool LoadDatabaseData()
         {
             if (!CanManageEnrollments())
@@ -112,8 +157,10 @@ namespace DSMS.Views
 
                 return true;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                LogDatabaseFailure("Load", ex);
+
                 dataAvailable = false;
 
                 students.Clear();
@@ -125,7 +172,7 @@ namespace DSMS.Views
 
                 txtDataNotice.Text =
                     "Unable to load enrollment data. " +
-                    "Check the database connection and schema.";
+                    "Check the database connection and select Refresh / Retry.";
 
                 btnNewEnrollment.IsEnabled = false;
                 btnSaveEnrollment.IsEnabled = false;
@@ -409,6 +456,13 @@ namespace DSMS.Views
                 return "Please select a valid enrollment date.";
             }
 
+            if (dpEnrollmentDate.SelectedDate.Value.Date <
+                student.RegistrationDate.Date)
+            {
+                return "Enrollment date cannot be earlier " +
+                    "than the student's registration date.";
+            }
+
             if (HasActiveEnrollment(
                 student.StudentId,
                 package.PackageId))
@@ -538,8 +592,11 @@ namespace DSMS.Views
             }
             catch (InvalidOperationException ex)
             {
+            LogDatabaseFailure("Register", ex);
+
                 MessageBox.Show(
-                    ex.Message,
+                    "The enrollment could not be registered. " +
+                    "Refresh the data and check your selection.",
                     "Enrollment Validation",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -549,20 +606,25 @@ namespace DSMS.Views
             }
             catch (ArgumentException ex)
             {
+                LogDatabaseFailure("RegisterValidation", ex);
+
                 MessageBox.Show(
-                    ex.Message,
+                    "Invalid enrollment details. " +
+                    "Check the student, package, discount and enrollment date.",
                     "Enrollment Validation",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
-                UpdateFinalFee();
+                LoadDatabaseData();
                 return;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                LogDatabaseFailure("Register", ex);
+
                 MessageBox.Show(
                     "Unable to confirm enrollment registration. " +
-                    "Reload the data before trying again.",
+                    "Refresh the data before trying again.",
                     "Database Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
@@ -710,10 +772,13 @@ namespace DSMS.Views
                     selected.Status,
                     newStatus);
             }
-            catch (InvalidOperationException ex)
+           catch (InvalidOperationException ex)
             {
+                LogDatabaseFailure("ChangeStatus", ex);
+
                 MessageBox.Show(
-                    ex.Message,
+                    "The enrollment status could not be updated. " +
+                    "Refresh the data and try again.",
                     "Enrollment Status",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -721,11 +786,13 @@ namespace DSMS.Views
                 LoadDatabaseData();
                 return;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                LogDatabaseFailure("ChangeStatus", ex);
+
                 MessageBox.Show(
                     "Unable to confirm the status update. " +
-                    "Reload the data before trying again.",
+                    "Refresh the data before trying again.",
                     "Database Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);

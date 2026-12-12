@@ -315,17 +315,29 @@
             <!-- Database Status Notice -->
 
             <Border Background="#FFF9E1"
-                    CornerRadius="8"
-                    Padding="10"
-                    Margin="0,0,0,12">
+                CornerRadius="8"
+                Padding="10"
+                Margin="0,0,0,12">
+
+            <DockPanel LastChildFill="True">
+
+                <Button x:Name="btnRefreshDatabase"
+                        DockPanel.Dock="Right"
+                        Style="{StaticResource Action}"
+                        Content="Refresh / Retry"
+                        Margin="12,0,0,0"
+                        Click="RefreshDatabase_Click"/>
 
                 <TextBlock x:Name="txtDataNotice"
-                           Text="Loading enrollment records from MySQL..."
-                           TextWrapping="Wrap"
-                           FontSize="11"
-                           Foreground="#775B12"/>
+                        Text="Loading enrollment records from MySQL..."
+                        TextWrapping="Wrap"
+                        VerticalAlignment="Center"
+                        FontSize="11"
+                        Foreground="#775B12"/>
 
-            </Border>
+            </DockPanel>
+
+        </Border>
 
             <!-- Enrollment List -->
 
