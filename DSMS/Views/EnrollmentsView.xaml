@@ -312,7 +312,7 @@
 
             </UniformGrid>
 
-            <!-- Sample Data Warning -->
+            <!-- Database Status Notice -->
 
             <Border Background="#FFF9E1"
                     CornerRadius="8"
@@ -320,7 +320,7 @@
                     Margin="0,0,0,12">
 
                 <TextBlock x:Name="txtDataNotice"
-                           Text="Sample data only. Changes are not saved to MySQL."
+                           Text="Loading enrollment records from MySQL..."
                            TextWrapping="Wrap"
                            FontSize="11"
                            Foreground="#775B12"/>
