@@ -1,27 +1,39 @@
-
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using DSMS.Helpers;
 using DSMS.Models;
+using DSMS.Services;
+using MySql.Data.MySqlClient;
 
 namespace DSMS.Views
 {
     public partial class EnrollmentsView : UserControl
     {
-        private readonly List<Enrollment> enrollments =
+        private readonly EnrollmentService enrollmentService =
+            new EnrollmentService();
+
+        private readonly StudentService studentService =
+            new StudentService();
+
+        private readonly PackageService packageService =
+            new PackageService();
+
+        private List<Enrollment> enrollments =
             new List<Enrollment>();
 
-        private readonly List<Student> students =
+        private List<Student> students =
             new List<Student>();
 
-        private readonly List<Package> packages =
+        private List<Package> packages =
             new List<Package>();
 
         private bool ready;
+        private bool dataAvailable;
 
         public EnrollmentsView()
         {
@@ -34,24 +46,12 @@ namespace DSMS.Views
                 return;
             }
 
-            LoadSampleData();
-
-            cmbStudent.ItemsSource = students
-                .Where(s => s.Status == "Active")
-                .ToList();
-
-            cmbPackage.ItemsSource = packages
-                .Where(p => p.Status == "Active")
-                .ToList();
-
             dpEnrollmentDate.SelectedDate = DateTime.Today;
             dpEnrollmentDate.DisplayDateEnd = DateTime.Today;
 
             ready = true;
 
-            RefreshEnrollments();
-            UpdateFinalFee();
-            UpdateActionButtons();
+            LoadDatabaseData();
         }
 
         // Role permissions
@@ -67,99 +67,140 @@ namespace DSMS.Views
                    role == "Receptionist";
         }
 
-        // Temporary sample data
+        // Load actual MySQL records
 
-        private void LoadSampleData()
+        private void RefreshDatabase_Click(
+                    object sender, RoutedEventArgs e)
+                {
+                    if (!ready || !CanManageEnrollments())
+                        return;
+
+                    LoadDatabaseData();
+                }
+
+
+                private static void LogDatabaseFailure(
+            string operation,
+            Exception ex)
         {
-            students.Add(new Student
+            MySqlException mysql =
+                ex as MySqlException;
+
+            if (mysql == null)
             {
-                StudentId = 1,
-                FullName = "Sample Student One",
-                NIC = "000000001V",
-                Status = "Active"
-            });
+                mysql =
+                    ex.InnerException as MySqlException;
+            }
 
-            students.Add(new Student
+            try
             {
-                StudentId = 2,
-                FullName = "Sample Student Two",
-                NIC = "000000002V",
-                Status = "Active"
-            });
+                Trace.TraceError(
+                    "Enrollment operation={0}; " +
+                    "utc={1:O}; type={2}; mysqlCode={3}",
+                    operation,
+                    DateTime.UtcNow,
+                    ex.GetType().Name,
+                    mysql == null
+                        ? "n/a"
+                        : mysql.Number.ToString(
+                            CultureInfo.InvariantCulture));
 
-            students.Add(new Student
+                Trace.Flush();
+            }
+            catch
             {
-                StudentId = 3,
-                FullName = "Sample Student Three",
-                NIC = "000000003V",
-                Status = "Active"
-            });
+                // Logging failures must not block recovery.
+            }
+        }
 
-            packages.Add(new Package
+        private bool LoadDatabaseData()
+        {
+            if (!CanManageEnrollments())
+                return false;
+
+            dataAvailable = false;
+
+            try
             {
-                PackageId = 1,
-                PackageName = "Light Vehicle Package",
-                PackageFee = 45000m,
-                VehicleCategory = "B",
-                Transmission = "Manual",
-                TheoryLessons = 10,
-                PracticalLessons = 20,
-                Status = "Active"
-            });
+                var loadedStudents =
+                    studentService.GetAllStudents();
 
-            packages.Add(new Package
+                var loadedPackages =
+                    packageService.GetAllPackages();
+
+                var loadedEnrollments =
+                    enrollmentService.GetAllEnrollments();
+
+                students = loadedStudents;
+                packages = loadedPackages;
+                enrollments = loadedEnrollments;
+
+                cmbStudent.ItemsSource = students
+                    .Where(s => s.Status == "Active")
+                    .OrderBy(s => s.FullName)
+                    .ToList();
+
+                cmbPackage.ItemsSource = packages
+                    .Where(p => p.Status == "Active")
+                    .OrderBy(p => p.PackageName)
+                    .ToList();
+
+                dataAvailable = true;
+
+                txtDataNotice.Text =
+                    "Enrollment records loaded from MySQL.";
+
+                btnNewEnrollment.IsEnabled = true;
+
+                RefreshEnrollments();
+                UpdateFinalFee();
+
+                return true;
+            }
+            catch (Exception ex)
             {
-                PackageId = 2,
-                PackageName = "Automatic Car Package",
-                PackageFee = 50000m,
-                VehicleCategory = "B",
-                Transmission = "Automatic",
-                TheoryLessons = 10,
-                PracticalLessons = 20,
-                Status = "Active"
-            });
+                LogDatabaseFailure("Load", ex);
 
-            packages.Add(new Package
-            {
-                PackageId = 3,
-                PackageName = "Motorcycle Package",
-                PackageFee = 18000m,
-                VehicleCategory = "A",
-                Transmission = "Manual",
-                TheoryLessons = 5,
-                PracticalLessons = 10,
-                Status = "Active"
-            });
+                dataAvailable = false;
 
-            enrollments.Add(CreateEnrollment(
-                1, students[0], packages[0],
-                10m, DateTime.Today, "Active"));
+                students.Clear();
+                packages.Clear();
+                enrollments.Clear();
 
-            enrollments.Add(CreateEnrollment(
-                2, students[1], packages[2],
-                0m, DateTime.Today.AddDays(-30),
-                "Completed"));
+                cmbStudent.ItemsSource = null;
+                cmbPackage.ItemsSource = null;
 
-            enrollments.Add(CreateEnrollment(
-                3, students[2], packages[1],
-                0m, DateTime.Today.AddDays(-7),
-                "Cancelled"));
+                txtDataNotice.Text =
+                    "Unable to load enrollment data. " +
+                    "Check the database connection and select Refresh / Retry.";
+
+                btnNewEnrollment.IsEnabled = false;
+                btnSaveEnrollment.IsEnabled = false;
+
+                RefreshEnrollments();
+                UpdateFinalFee();
+
+                MessageBox.Show(
+                    "Unable to load enrollment data. " +
+                    "Check the database connection and schema.",
+                    "Database Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                return false;
+            }
         }
 
         // Create enrollment with package snapshots
 
         private Enrollment CreateEnrollment(
-            int id,
             Student student,
             Package package,
             decimal discount,
-            DateTime date,
-            string status)
+            DateTime date)
         {
             return new Enrollment
             {
-                EnrollmentId = id,
-
                 StudentId = student.StudentId,
                 StudentName = student.FullName,
                 StudentNIC = student.NIC,
@@ -180,9 +221,11 @@ namespace DSMS.Views
                 Transmission = package.Transmission,
 
                 EnrollmentDate = date.Date,
-                Status = status
+                Status = "Active"
             };
         }
+
+        // Final fee calculation
 
         private decimal CalculateFinalFee(
             decimal courseFee,
@@ -223,7 +266,8 @@ namespace DSMS.Views
 
             dgEnrollments.ItemsSource = filtered;
 
-            txtTotal.Text = enrollments.Count.ToString();
+            txtTotal.Text =
+                enrollments.Count.ToString();
 
             txtActive.Text = enrollments
                 .Count(e => e.Status == "Active")
@@ -243,7 +287,9 @@ namespace DSMS.Views
             UpdateActionButtons();
         }
 
-        private bool Matches(string value, string keyword)
+        private bool Matches(
+            string value,
+            string keyword)
         {
             return (value ?? string.Empty).IndexOf(
                 keyword,
@@ -272,7 +318,10 @@ namespace DSMS.Views
             Enrollment selected =
                 dgEnrollments.SelectedItem as Enrollment;
 
-            bool allowed = CanManageEnrollments();
+            bool allowed =
+                CanManageEnrollments() && dataAvailable;
+
+            btnNewEnrollment.IsEnabled = allowed;
 
             btnView.IsEnabled =
                 allowed && selected != null;
@@ -293,7 +342,13 @@ namespace DSMS.Views
         private void NewEnrollment_Click(
             object sender, RoutedEventArgs e)
         {
-            if (!CanManageEnrollments())
+            if (!CanManageEnrollments() ||
+                !dataAvailable)
+            {
+                return;
+            }
+
+            if (!LoadDatabaseData())
                 return;
 
             txtEditorTitle.Text = "New Enrollment";
@@ -303,7 +358,8 @@ namespace DSMS.Views
 
             txtDiscount.Text = "0";
 
-            dpEnrollmentDate.SelectedDate = DateTime.Today;
+            dpEnrollmentDate.SelectedDate =
+                DateTime.Today;
 
             UpdateFinalFee();
 
@@ -313,7 +369,7 @@ namespace DSMS.Views
             EnrollmentEditor.BringIntoView();
         }
 
-        // Course package selection
+        // Form events
 
         private void Package_Changed(
             object sender, SelectionChangedEventArgs e)
@@ -339,8 +395,11 @@ namespace DSMS.Views
             UpdateFinalFee();
         }
 
+        // Duplicate active enrollment prevention
+
         private bool HasActiveEnrollment(
-            int studentId, int packageId)
+            int studentId,
+            int packageId)
         {
             return enrollments.Any(e =>
                 e.StudentId == studentId &&
@@ -348,10 +407,15 @@ namespace DSMS.Views
                 e.Status == "Active");
         }
 
+        // Form validation
+
         private string GetEnrollmentValidationError()
         {
             if (!CanManageEnrollments())
                 return "Access denied.";
+
+            if (!dataAvailable)
+                return "Database data is unavailable.";
 
             Student student =
                 cmbStudent.SelectedItem as Student;
@@ -380,24 +444,36 @@ namespace DSMS.Views
 
             if (!TryGetDiscount(out discount))
             {
-                return "Enter a discount from 0 to 100.";
+                return "Enter a discount from 0 to 100, " +
+                       "with up to two decimal places.";
             }
 
             if (!dpEnrollmentDate.SelectedDate.HasValue ||
                 dpEnrollmentDate.SelectedDate.Value.Date >
-                    DateTime.Today)
+                    DateTime.Today ||
+                dpEnrollmentDate.SelectedDate.Value.Year < 1000)
             {
                 return "Please select a valid enrollment date.";
             }
 
-            if (HasActiveEnrollment(
-                student.StudentId, package.PackageId))
+            if (dpEnrollmentDate.SelectedDate.Value.Date <
+                student.RegistrationDate.Date)
             {
-                return "This student already has an active enrollment for this course package.";
+                return "Enrollment date cannot be earlier " +
+                    "than the student's registration date.";
+            }
+
+            if (HasActiveEnrollment(
+                student.StudentId,
+                package.PackageId))
+            {
+                return "This student already has an active " +
+                       "enrollment for this course package.";
             }
 
             return string.Empty;
         }
+
         private bool TryGetDiscount(out decimal discount)
         {
             return decimal.TryParse(
@@ -431,6 +507,7 @@ namespace DSMS.Views
             txtValidation.Text = validationError;
 
             btnSaveEnrollment.IsEnabled =
+                dataAvailable &&
                 string.IsNullOrEmpty(validationError);
 
             if (package == null)
@@ -442,11 +519,15 @@ namespace DSMS.Views
                 txtCourseFee.Clear();
 
                 txtFinalFee.Text = "0.00";
+
                 return;
             }
 
-            txtCategory.Text = package.VehicleCategory;
-            txtTransmission.Text = package.Transmission;
+            txtCategory.Text =
+                package.VehicleCategory;
+
+            txtTransmission.Text =
+                package.Transmission;
 
             txtTheory.Text =
                 package.TheoryLessons.ToString();
@@ -464,75 +545,118 @@ namespace DSMS.Views
                 : "Invalid discount";
         }
 
-            // Save enrollment
+        // Save enrollment to MySQL
 
-            private void SaveEnrollment_Click(
-        object sender, RoutedEventArgs e)
-    {
-        if (!CanManageEnrollments())
-            return;
-
-        string validationError =
-            GetEnrollmentValidationError();
-
-        if (!string.IsNullOrEmpty(validationError))
+        private void SaveEnrollment_Click(
+            object sender, RoutedEventArgs e)
         {
-            txtValidation.Text = validationError;
-            btnSaveEnrollment.IsEnabled = false;
-            return;
-        }
+            if (!CanManageEnrollments() ||
+                !dataAvailable)
+            {
+                return;
+            }
 
-        Student student =
-            cmbStudent.SelectedItem as Student;
+            string validationError =
+                GetEnrollmentValidationError();
 
-        Package package =
-            cmbPackage.SelectedItem as Package;
+            if (!string.IsNullOrEmpty(validationError))
+            {
+                txtValidation.Text = validationError;
+                btnSaveEnrollment.IsEnabled = false;
+                return;
+            }
 
-        decimal discount;
+            Student student =
+                cmbStudent.SelectedItem as Student;
 
-        if (!TryGetDiscount(out discount))
-            return;
+            Package package =
+                cmbPackage.SelectedItem as Package;
 
-        DateTime enrollmentDate =
-            dpEnrollmentDate.SelectedDate.Value.Date;
+            decimal discount;
 
-        int newId = enrollments.Count == 0
-            ? 1
-            : enrollments.Max(
-                item => item.EnrollmentId) + 1;
+            if (!TryGetDiscount(out discount))
+                return;
 
             Enrollment enrollment = CreateEnrollment(
-            newId,
-            student,
-            package,
-            discount,
-            enrollmentDate,
-            "Active");
+                student,
+                package,
+                discount,
+                dpEnrollmentDate.SelectedDate.Value.Date);
 
-        enrollments.Add(enrollment);
+            btnSaveEnrollment.IsEnabled = false;
 
-        UpdateFinalFee();
+            try
+            {
+                enrollmentService.RegisterEnrollment(
+                    enrollment);
+            }
+            catch (InvalidOperationException ex)
+            {
+            LogDatabaseFailure("Register", ex);
 
-        EnrollmentEditor.Visibility =
-            Visibility.Collapsed;
+                MessageBox.Show(
+                    "The enrollment could not be registered. " +
+                    "Refresh the data and check your selection.",
+                    "Enrollment Validation",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
 
-        RefreshEnrollments();
+                LoadDatabaseData();
+                return;
+            }
+            catch (ArgumentException ex)
+            {
+                LogDatabaseFailure("RegisterValidation", ex);
 
-        MessageBox.Show(
-            "Enrollment registered successfully.\n" +
-            "Sample data only.",
-            "Enrollment Management",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
-    }
+                MessageBox.Show(
+                    "Invalid enrollment details. " +
+                    "Check the student, package, discount and enrollment date.",
+                    "Enrollment Validation",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                LoadDatabaseData();
+                return;
+            }
+            catch (Exception ex)
+            {
+                LogDatabaseFailure("Register", ex);
+
+                MessageBox.Show(
+                    "Unable to confirm enrollment registration. " +
+                    "Refresh the data before trying again.",
+                    "Database Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                LoadDatabaseData();
+                return;
+            }
+
+            EnrollmentEditor.Visibility =
+                Visibility.Collapsed;
+
+            bool refreshed = LoadDatabaseData();
+
+            MessageBox.Show(
+                refreshed
+                    ? "Enrollment registered successfully."
+                    : "Enrollment saved, but the list could not be refreshed.",
+                "Enrollment Management",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
 
         // View enrollment details
 
         private void ViewEnrollment_Click(
             object sender, RoutedEventArgs e)
         {
-            if (!CanManageEnrollments())
+            if (!CanManageEnrollments() ||
+                !dataAvailable)
+            {
                 return;
+            }
 
             Enrollment selected =
                 dgEnrollments.SelectedItem as Enrollment;
@@ -541,23 +665,46 @@ namespace DSMS.Views
                 return;
 
             string details =
-                "Enrollment ID: " + selected.EnrollmentId +
-                "\nStudent: " + selected.StudentName +
-                "\nNIC: " + selected.StudentNIC +
-                "\nPackage: " + selected.PackageName +
-                "\nCategory: " + selected.VehicleCategory +
-                "\nTransmission: " + selected.Transmission +
-                "\nTheory lessons: " + selected.TheoryLessons +
-                "\nPractical lessons: " + selected.PracticalLessons +
+                "Enrollment ID: " +
+                    selected.EnrollmentId +
+
+                "\nStudent: " +
+                    selected.StudentName +
+
+                "\nNIC: " +
+                    selected.StudentNIC +
+
+                "\nPackage: " +
+                    selected.PackageName +
+
+                "\nCategory: " +
+                    selected.VehicleCategory +
+
+                "\nTransmission: " +
+                    selected.Transmission +
+
+                "\nTheory lessons: " +
+                    selected.TheoryLessons +
+
+                "\nPractical lessons: " +
+                    selected.PracticalLessons +
+
                 "\nCourse fee: LKR " +
                     selected.CourseFee.ToString("N2") +
+
                 "\nDiscount: " +
-                    selected.DiscountPercent.ToString("N2") + "%" +
+                    selected.DiscountPercent.ToString("N2") +
+                    "%" +
+
                 "\nFinal fee: LKR " +
                     selected.FinalFee.ToString("N2") +
+
                 "\nEnrollment date: " +
-                    selected.EnrollmentDate.ToString("dd/MM/yyyy") +
-                "\nStatus: " + selected.Status;
+                    selected.EnrollmentDate.ToString(
+                        "dd/MM/yyyy") +
+
+                "\nStatus: " +
+                    selected.Status;
 
             MessageBox.Show(
                 details,
@@ -582,10 +729,16 @@ namespace DSMS.Views
             ChangeEnrollmentStatus("Cancelled");
         }
 
-        private void ChangeEnrollmentStatus(string newStatus)
+        // Update enrollment status in MySQL
+
+        private void ChangeEnrollmentStatus(
+            string newStatus)
         {
-            if (!CanManageEnrollments())
+            if (!CanManageEnrollments() ||
+                !dataAvailable)
+            {
                 return;
+            }
 
             Enrollment selected =
                 dgEnrollments.SelectedItem as Enrollment;
@@ -604,8 +757,7 @@ namespace DSMS.Views
 
             MessageBoxResult result = MessageBox.Show(
                 "Change enrollment status to " +
-                newStatus +
-                "?\nThis is a sample-data operation.",
+                newStatus + "?",
                 "Confirm Status Change",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
@@ -613,11 +765,51 @@ namespace DSMS.Views
             if (result != MessageBoxResult.Yes)
                 return;
 
-            selected.Status = newStatus;
+            try
+            {
+                enrollmentService.ChangeEnrollmentStatus(
+                    selected.EnrollmentId,
+                    selected.Status,
+                    newStatus);
+            }
+           catch (InvalidOperationException ex)
+            {
+                LogDatabaseFailure("ChangeStatus", ex);
 
-            RefreshEnrollments();
+                MessageBox.Show(
+                    "The enrollment status could not be updated. " +
+                    "Refresh the data and try again.",
+                    "Enrollment Status",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
 
-            UpdateFinalFee();
+                LoadDatabaseData();
+                return;
+            }
+            catch (Exception ex)
+            {
+                LogDatabaseFailure("ChangeStatus", ex);
+
+                MessageBox.Show(
+                    "Unable to confirm the status update. " +
+                    "Refresh the data before trying again.",
+                    "Database Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                LoadDatabaseData();
+                return;
+            }
+
+            bool refreshed = LoadDatabaseData();
+
+            MessageBox.Show(
+                refreshed
+                    ? "Enrollment status updated successfully."
+                    : "Status updated, but the list could not be refreshed.",
+                "Enrollment Management",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
         }
 
         // Close enrollment form
