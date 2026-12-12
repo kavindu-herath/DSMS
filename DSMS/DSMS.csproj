@@ -104,6 +104,7 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
+    <Compile Include="Models\Booking.cs" />
     <Compile Include="Models\DashboardData.cs" />
     <Compile Include="Models\Instructor.cs" />
     <Compile Include="Models\InstructorOption.cs" />
