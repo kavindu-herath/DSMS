@@ -235,9 +235,19 @@ namespace DSMS
                 {
                     MainContent.Content = new VehiclesView();
                 }
+                else if (currentRole == "Instructor")
+                {
+                    MainContent.Content = new MyVehiclesView();
+                }
                 else
                 {
-                    ShowPlaceholder(moduleName);
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
                 }
             }
 
