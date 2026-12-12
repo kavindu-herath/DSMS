@@ -250,6 +250,22 @@ namespace DSMS
                 }
             }
 
+                  else if (moduleName == "Enrollments")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new EnrollmentsView();
+            }
                        else if (moduleName == "Course Packages")
             {
                 if (currentRole != "Admin" &&
