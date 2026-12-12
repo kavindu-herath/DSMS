@@ -5,13 +5,16 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using DSMS.Services;
 
 namespace DSMS.Views
 {
     public partial class VehiclesView : UserControl
     {
         // Temporary UI sample data only. Replace this with VehicleService in the next phase.
-        private readonly List<Vehicle> vehicles = new List<Vehicle>();
+        private List<Vehicle> vehicles = new List<Vehicle>();
+
+        private readonly VehicleService vehicleService = new VehicleService();
         private bool initialized;
         private bool refreshing;
         private Vehicle editingVehicle;
@@ -31,25 +34,68 @@ namespace DSMS.Views
 
         private bool CanEdit()
         {
-            return Session.CurrentUser != null && Session.CurrentUser.GetRole() == "Admin";
+            return false;
         }
 
-        private void UserControl_Loaded(object sender, RoutedEventArgs e)
+        private void UserControl_Loaded(
+     object sender, RoutedEventArgs e)
         {
             if (!CanView())
             {
                 IsEnabled = false;
                 return;
             }
-            if (initialized) return;
 
-            AddSample("DEMO-001", "Toyota", "Vitz", "B", "Automatic", "Available");
-            AddSample("DEMO-002", "Suzuki", "Alto", "B", "Manual", "Available");
-            AddSample("DEMO-003", "Honda", "CB125", "A", "Manual", "Maintenance");
-            AddSample("DEMO-004", "Nissan", "March", "B", "Automatic", "Inactive");
-            initialized = true;
-            btnAdd.IsEnabled = CanEdit();
-            RefreshView();
+            if (initialized)
+            {
+                return;
+            }
+
+            LoadVehicles();
+        }
+        private void LoadVehicles()
+        {
+            try
+            {
+                vehicles = vehicleService.GetAllVehicles();
+
+                initialized = true;
+
+                btnAdd.IsEnabled = CanEdit();
+
+                RefreshView();
+
+                txtDataNotice.Text =
+                    "Vehicle records loaded from database.";
+            }
+            catch (Exception)
+            {
+                vehicles.Clear();
+
+                initialized = false;
+
+                RefreshView();
+
+                txtTotal.Text = "—";
+                txtAvailable.Text = "—";
+                txtMaintenance.Text = "—";
+                txtInactive.Text = "—";
+
+                btnAdd.IsEnabled = false;
+                btnEdit.IsEnabled = false;
+                btnStatus.IsEnabled = false;
+
+                txtResults.Text = "Records unavailable";
+
+                txtDataNotice.Text =
+                    "Unable to load vehicle records.";
+
+                MessageBox.Show(
+                    "Unable to load vehicles. Check the database connection.",
+                    "Database Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
         private void AddSample(string registration, string brand, string model,
