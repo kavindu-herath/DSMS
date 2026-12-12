@@ -251,22 +251,22 @@ namespace DSMS
                 }
             }
 
-            else if (moduleName == "Course Packages")
-{
-    if (currentRole != "Admin" &&
-        currentRole != "Receptionist")
-    {
-        MessageBox.Show(
-            "Access Denied.",
-            "Permission Error",
-            MessageBoxButton.OK,
-            MessageBoxImage.Warning);
+                       else if (moduleName == "Course Packages")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
 
-        return;
-    }
+                    return;
+                }
 
-    MainContent.Content = new PackagesView();
-}
+                MainContent.Content = new PackagesView();
+            }
             
             else if (moduleName == "Lesson Bookings")
             {

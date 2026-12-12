@@ -114,6 +114,7 @@
     <Compile Include="Services\DashboardService.cs" />
     <Compile Include="Services\InstructorService.cs" />
     <Compile Include="Services\StudentService.cs" />
+    <Compile Include="Services\PackageService.cs" />
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Services\VehicleService.cs" />
     <Compile Include="Views\BookingsView.xaml.cs">
