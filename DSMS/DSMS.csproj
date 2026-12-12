@@ -111,6 +111,7 @@
     <Compile Include="Models\Student.cs" />
     <Compile Include="Models\Package.cs" />
     <Compile Include="Models\Enrollment.cs" />
+    <Compile Include="Models\Payment.cs" />
     <Compile Include="Models\UserAccount.cs" />
     <Compile Include="Models\Vehicle.cs" />
     <Compile Include="Services\DashboardService.cs" />
@@ -146,6 +147,9 @@
     </Compile>
     <Compile Include="Views\PackagesView.xaml.cs">
       <DependentUpon>PackagesView.xaml</DependentUpon>
+    </Compile>
+      <Compile Include="Views\PaymentsView.xaml.cs">
+      <DependentUpon>PaymentsView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\EnrollmentsView.xaml.cs">
       <DependentUpon>EnrollmentsView.xaml</DependentUpon>
@@ -215,7 +219,11 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-      <Page Include="Views\PackagesView.xaml">
+    <Page Include="Views\PackagesView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\PaymentsView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
