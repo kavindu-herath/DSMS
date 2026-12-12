@@ -114,6 +114,7 @@
     <Compile Include="Services\DashboardService.cs" />
     <Compile Include="Services\InstructorService.cs" />
     <Compile Include="Services\StudentService.cs" />
+    <Compile Include="Services\PackageService.cs" />
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Services\VehicleService.cs" />
     <Compile Include="Views\BookingsView.xaml.cs">
@@ -128,8 +129,11 @@
     <Compile Include="Views\MyProfileView.xaml.cs">
       <DependentUpon>MyProfileView.xaml</DependentUpon>
     </Compile>
+
     <Compile Include="Views\MyScheduleView.xaml.cs">
       <DependentUpon>MyScheduleView.xaml</DependentUpon>
+    <Compile Include="Views\MyStudentsView.xaml.cs">
+      <DependentUpon>MyStudentsView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\MyVehiclesView.xaml.cs">
       <DependentUpon>MyVehiclesView.xaml</DependentUpon>
@@ -183,10 +187,17 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+
+    
     <Page Include="Views\MyScheduleView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Views\MyStudentsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+
     <Page Include="Views\MyVehiclesView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
