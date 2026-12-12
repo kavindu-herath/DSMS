@@ -129,6 +129,9 @@
     <Compile Include="Views\MyProfileView.xaml.cs">
       <DependentUpon>MyProfileView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\MyStudentsView.xaml.cs">
+      <DependentUpon>MyStudentsView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\MyVehiclesView.xaml.cs">
       <DependentUpon>MyVehiclesView.xaml</DependentUpon>
     </Compile>
@@ -178,6 +181,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\MyProfileView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\MyStudentsView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
