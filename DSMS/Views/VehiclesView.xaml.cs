@@ -164,7 +164,8 @@ namespace DSMS.Views
             txtResults.Text = filtered.Count + " vehicle(s)";
         }
 
-        private void Vehicles_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void Vehicles_SelectionChanged(
+      object sender, SelectionChangedEventArgs e)
         {
             if (!initialized)
             {
@@ -185,7 +186,7 @@ namespace DSMS.Views
             statusOnly = false;
             DetailFields.Visibility = Visibility.Visible;
             txtEditorTitle.Text = "Register Vehicle";
-            txtEditorHint.Text ="Enter vehicle details to register a new vehicle.";
+            txtEditorHint.Text = "Add a temporary vehicle record for UI testing.";
             txtRegistrationNumber.Clear();
             txtBrand.Clear();
             txtModel.Clear();

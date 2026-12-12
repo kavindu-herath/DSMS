@@ -110,6 +110,7 @@ namespace DSMS.Services
 
             return vehicles;
         }
+
         private void ValidateVehicle(Vehicle vehicle)
         {
             if (vehicle == null)
@@ -119,7 +120,8 @@ namespace DSMS.Services
             }
 
             vehicle.RegistrationNumber =
-                (vehicle.RegistrationNumber ?? "").Trim().ToUpperInvariant();
+                (vehicle.RegistrationNumber ?? "")
+                .Trim().ToUpperInvariant();
 
             vehicle.Brand =
                 (vehicle.Brand ?? "").Trim();
@@ -128,18 +130,14 @@ namespace DSMS.Services
                 (vehicle.Model ?? "").Trim();
 
             vehicle.VehicleCategory =
-                (vehicle.VehicleCategory ?? "").Trim().ToUpperInvariant();
+                (vehicle.VehicleCategory ?? "")
+                .Trim().ToUpperInvariant();
 
-            if (string.IsNullOrWhiteSpace(vehicle.RegistrationNumber))
+            if (string.IsNullOrWhiteSpace(vehicle.RegistrationNumber) ||
+                vehicle.RegistrationNumber.Length > 30)
             {
                 throw new ArgumentException(
-                    "Registration number is required.");
-            }
-
-            if (vehicle.RegistrationNumber.Length > 30)
-            {
-                throw new ArgumentException(
-                    "Registration number is too long.");
+                    "Enter a valid registration number.");
             }
 
             if (string.IsNullOrWhiteSpace(vehicle.Brand) ||
@@ -255,5 +253,4 @@ namespace DSMS.Services
         }
 
     }
-
 }
