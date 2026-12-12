@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using DSMS.Models;
+using DSMS.Services;
 
 namespace DSMS.Views
 {
@@ -12,6 +14,12 @@ namespace DSMS.Views
         // Fictional UI preview only. No database IDs or writes are used.
         private readonly List<PreviewBooking> bookings = new List<PreviewBooking>();
         private bool initialized;
+
+        private readonly InstructorService instructorService =
+    new InstructorService();
+
+        private readonly VehicleService vehicleService =
+            new VehicleService();
 
         public BookingsView()
         {
@@ -48,7 +56,11 @@ namespace DSMS.Views
             cmbStatusFilter.SelectedIndex = 0;
             cmbEnrollment.ItemsSource = new[] { "Demo Enrollment A - Student A", "Demo Enrollment B - Student B", "Demo Enrollment C - Student C" };
             cmbLessonType.ItemsSource = new[] { "Theory", "Practical" };
-            cmbInstructor.ItemsSource = new[] { "Demo Instructor A", "Demo Instructor B" };
+            cmbVehicle.ItemsSource = new[]
+{
+    "DEMO-001 - Automatic",
+    "DEMO-002 - Manual"
+};
             cmbVehicle.ItemsSource = new[] { "DEMO-001 - Automatic", "DEMO-002 - Manual" };
             cmbTime.ItemsSource = Enumerable.Range(8, 9).Select(h => new PreviewSlot { Hour = h }).ToList();
             dpBookingDate.DisplayDateStart = today;
@@ -89,17 +101,84 @@ namespace DSMS.Views
             dpFilter.SelectedDate = null;
         }
 
-        private void New_Click(object sender, RoutedEventArgs e)
+        private bool LoadBookingOptions()
         {
-            if (!initialized || !CanManageBookings()) return;
+            try
+            {
+                var instructors =
+                    instructorService.GetAllInstructors()
+                    .Where(i => i.Status == "Active")
+                    .OrderBy(i => i.FullName)
+                    .ToList();
+
+                var vehicles =
+                    vehicleService.GetAllVehicles()
+                    .Where(v => v.Status == "Available")
+                    .OrderBy(v => v.RegistrationNumber)
+                    .ToList();
+
+                cmbInstructor.DisplayMemberPath = "FullName";
+
+                cmbInstructor.SelectedValuePath = "InstructorId";
+
+                cmbInstructor.ItemsSource = instructors;
+
+                cmbVehicle.DisplayMemberPath =
+                    "RegistrationNumber";
+
+                cmbVehicle.SelectedValuePath = "VehicleId";
+
+                cmbVehicle.ItemsSource = vehicles;
+
+                return true;
+            }
+            catch (Exception)
+            {
+                cmbInstructor.ItemsSource = null;
+                cmbVehicle.ItemsSource = null;
+
+                MessageBox.Show(
+                    "Unable to load instructors and vehicles.",
+                    "Database Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                return false;
+            }
+        }
+
+        private void New_Click(
+    object sender, RoutedEventArgs e)
+        {
+            if (!initialized || !CanManageBookings())
+            {
+                return;
+            }
+
+            Editor.Visibility = Visibility.Collapsed;
+
+            if (!LoadBookingOptions())
+            {
+                return;
+            }
+
             cmbEnrollment.SelectedIndex = -1;
+
             cmbInstructor.SelectedIndex = -1;
+
             cmbVehicle.SelectedIndex = -1;
+
             cmbLessonType.SelectedIndex = 0;
+
             UpdateVehicleField();
-            dpBookingDate.SelectedDate = DateTime.Today.AddDays(1);
+
+            dpBookingDate.SelectedDate =
+                DateTime.Today.AddDays(1);
+
             cmbTime.SelectedIndex = -1;
+
             Editor.Visibility = Visibility.Visible;
+
             Editor.BringIntoView();
         }
 
@@ -115,35 +194,144 @@ namespace DSMS.Views
             if (!practical) cmbVehicle.SelectedIndex = -1;
         }
 
-        private void Preview_Click(object sender, RoutedEventArgs e)
+        private bool ValidateInstructorAvailability(
+    Instructor instructor,
+    DateTime lessonStart)
         {
-            if (!initialized || !CanManageBookings()) return;
-            string type = cmbLessonType.SelectedItem as string;
-            PreviewSlot slot = cmbTime.SelectedItem as PreviewSlot;
-            if (cmbEnrollment.SelectedItem == null || cmbInstructor.SelectedItem == null ||
-                (type != "Theory" && type != "Practical") || !dpBookingDate.SelectedDate.HasValue || slot == null)
+            if (instructor == null ||
+                instructor.Status != "Active")
             {
-                Warn("Select an enrollment, instructor, lesson type, date and time.");
+                Warn("Select an active instructor.");
+                return false;
+            }
+
+            string selectedDay = lessonStart.ToString(
+                "ddd",
+                System.Globalization.CultureInfo.InvariantCulture);
+
+            string[] workingDays =
+                (instructor.WorkingDays ?? "")
+                .Split(',');
+
+            bool isWorkingDay = workingDays.Any(day =>
+                string.Equals(
+                    day.Trim(),
+                    selectedDay,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (!isWorkingDay)
+            {
+                Warn("The instructor does not work on this day.");
+                return false;
+            }
+
+            TimeSpan startTime =
+                lessonStart.TimeOfDay;
+
+            TimeSpan endTime =
+                startTime.Add(TimeSpan.FromHours(1));
+
+            if (startTime < instructor.StartTime ||
+                endTime > instructor.EndTime)
+            {
+                Warn("The lesson is outside the instructor's working hours.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private void Preview_Click(
+    object sender, RoutedEventArgs e)
+        {
+            if (!initialized || !CanManageBookings())
+            {
                 return;
             }
-            if (type == "Practical" && cmbVehicle.SelectedItem == null)
+
+            string type =
+                cmbLessonType.SelectedItem as string;
+
+            PreviewSlot slot =
+                cmbTime.SelectedItem as PreviewSlot;
+
+            Instructor instructor =
+                cmbInstructor.SelectedItem as Instructor;
+
+            Vehicle vehicle =
+                cmbVehicle.SelectedItem as Vehicle;
+
+            if (cmbEnrollment.SelectedItem == null ||
+                instructor == null ||
+                !dpBookingDate.SelectedDate.HasValue ||
+                slot == null ||
+                (type != "Theory" && type != "Practical"))
             {
-                Warn("Select a vehicle for a practical lesson.");
+                Warn("Complete all required booking details.");
                 return;
             }
-            DateTime start = dpBookingDate.SelectedDate.Value.Date.AddHours(slot.Hour);
+
+            if (type == "Practical")
+            {
+                if (vehicle == null)
+                {
+                    Warn("Select a vehicle for a practical lesson.");
+                    return;
+                }
+
+                if (vehicle.Status != "Available")
+                {
+                    Warn("The selected vehicle is unavailable.");
+                    return;
+                }
+            }
+
+            DateTime start =
+                dpBookingDate.SelectedDate.Value.Date
+                .AddHours(slot.Hour);
+
             if (start <= DateTime.Now)
             {
                 Warn("Select a future lesson time.");
                 return;
             }
-            MessageBox.Show("Preview only — no booking was saved.\n\n" +
-                cmbEnrollment.SelectedItem + "\n" + type + " lesson\n" +
-                cmbInstructor.SelectedItem + "\n" +
-                start.ToString("dd MMM yyyy") + " | " + slot + "\nVehicle: " +
-                (type == "Practical" ? Convert.ToString(cmbVehicle.SelectedItem) : "Not required") +
-                "\n\nActual availability and eligibility are not verified.",
-                "Booking Preview", MessageBoxButton.OK, MessageBoxImage.Information);
+
+            if (!ValidateInstructorAvailability(
+                instructor, start))
+            {
+                return;
+            }
+
+            string vehicleDetails =
+                type == "Practical"
+                ? vehicle.RegistrationNumber +
+                  " - " + vehicle.Transmission
+                : "Not required";
+
+            MessageBox.Show(
+                "Preview only - No booking was saved.\n\n" +
+
+                "Enrollment: " +
+                cmbEnrollment.SelectedItem + "\n" +
+
+                "Lesson Type: " + type + "\n" +
+
+                "Instructor: " +
+                instructor.FullName + "\n" +
+
+                "Date: " +
+                start.ToString("dd MMM yyyy") + "\n" +
+
+                "Time: " + slot + "\n" +
+
+                "Vehicle: " + vehicleDetails +
+
+                "\n\nEnrollment eligibility and booking conflicts " +
+                "have not been verified.",
+
+                "Booking Preview",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
         }
 
         private void Close_Click(object sender, RoutedEventArgs e)

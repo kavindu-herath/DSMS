@@ -127,7 +127,11 @@
                 </Border>
             </UniformGrid>
             <Border Background="#FFF9E1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
-                <TextBlock Text="UI preview only • Fictional records and selections. No bookings are saved. Enrollment, availability and clash checks are pending." Foreground="#775B12" FontSize="11" TextWrapping="Wrap"/>
+                <TextBlock
+    Text="Preview only. Instructors and vehicles are loaded from the database. Enrollment and booking records are sample data. No bookings are saved."
+    Foreground="#775B12"
+    FontSize="11"
+    TextWrapping="Wrap"/>
             </Border>
             <Border BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="13">
                 <StackPanel>
@@ -204,7 +208,11 @@
             <Border x:Name="Editor" Visibility="Collapsed" BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="15" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Text="New Booking — Preview" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                    <TextBlock Text="Choose a sample enrollment, lesson type, instructor and time. Preview only; no reservation is created." Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    <TextBlock
+    Text="Choose a sample enrollment and select an instructor, lesson type and time. Preview only; no reservation is created."
+    Foreground="{StaticResource Muted}"
+    Margin="0,4,0,0"
+    TextWrapping="Wrap"/>
                     <TextBlock Text="Student enrollment (sample)" Style="{StaticResource FieldLabel}"/>
                     <ComboBox x:Name="cmbEnrollment"/>
                     <Grid>
