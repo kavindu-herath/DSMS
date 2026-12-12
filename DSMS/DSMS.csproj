@@ -108,6 +108,7 @@
     <Compile Include="Models\Instructor.cs" />
     <Compile Include="Models\InstructorOption.cs" />
     <Compile Include="Models\Student.cs" />
+    <Compile Include="Models\Package.cs" />
     <Compile Include="Models\UserAccount.cs" />
     <Compile Include="Models\Vehicle.cs" />
     <Compile Include="Services\DashboardService.cs" />
