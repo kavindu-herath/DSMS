@@ -228,6 +228,19 @@ namespace DSMS
                 MainContent.Content = new InstructorsView();
             }
 
+            else if (moduleName == "Vehicles")
+            {
+                if (currentRole == "Admin" ||
+                    currentRole == "Receptionist")
+                {
+                    MainContent.Content = new VehiclesView();
+                }
+                else
+                {
+                    ShowPlaceholder(moduleName);
+                }
+            }
+
             else if (moduleName == "My Profile")
             {
                 if (currentRole != "Instructor")
