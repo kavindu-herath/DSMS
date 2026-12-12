@@ -5,27 +5,16 @@ namespace DSMS.Models
     public class Booking
     {
         public int BookingId { get; set; }
-
         public int EnrollmentId { get; set; }
-
         public int InstructorId { get; set; }
-
         public int? VehicleId { get; set; }
-
         public string LessonType { get; set; }
-
         public DateTime BookingDate { get; set; }
-
         public TimeSpan StartTime { get; set; }
-
         public TimeSpan EndTime { get; set; }
-
         public string Status { get; set; }
-
         public string SkillRating { get; set; }
-
         public string Feedback { get; set; }
-
         public DateTime? CreatedAt { get; set; }
     }
 }
