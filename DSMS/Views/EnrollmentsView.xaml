@@ -632,6 +632,7 @@
                     <ComboBox x:Name="cmbStudent"
                               IsTextSearchEnabled="True"
                               TextSearch.TextPath="FullName"
+                              SelectionChanged="Student_Changed"
                               SelectedValuePath="StudentId">
 
                         <ComboBox.ItemTemplate>
@@ -735,7 +736,16 @@
                     <TextBlock Text="Enrollment date"
                                Style="{StaticResource FieldLabel}"/>
 
-                    <DatePicker x:Name="dpEnrollmentDate"/>
+                    <DatePicker x:Name="dpEnrollmentDate"
+                            SelectedDateChanged="EnrollmentDate_Changed">
+
+                    <DatePicker.Resources>
+                        <Style TargetType="{x:Type DatePickerTextBox}">
+                            <Setter Property="IsReadOnly" Value="True"/>
+                        </Style>
+                    </DatePicker.Resources>
+
+                            </DatePicker>
 
                     <!-- Final Fee -->
 

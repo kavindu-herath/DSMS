@@ -327,6 +327,77 @@ namespace DSMS.Views
             UpdateFinalFee();
         }
 
+        private void Student_Changed(
+            object sender, SelectionChangedEventArgs e)
+        {
+            UpdateFinalFee();
+        }
+
+        private void EnrollmentDate_Changed(
+            object sender, SelectionChangedEventArgs e)
+        {
+            UpdateFinalFee();
+        }
+
+        private bool HasActiveEnrollment(
+            int studentId, int packageId)
+        {
+            return enrollments.Any(e =>
+                e.StudentId == studentId &&
+                e.PackageId == packageId &&
+                e.Status == "Active");
+        }
+
+        private string GetEnrollmentValidationError()
+        {
+            if (!CanManageEnrollments())
+                return "Access denied.";
+
+            Student student =
+                cmbStudent.SelectedItem as Student;
+
+            Package package =
+                cmbPackage.SelectedItem as Package;
+
+            decimal discount;
+
+            if (student == null ||
+                student.Status != "Active")
+            {
+                return "Please select an active student.";
+            }
+
+            if (package == null ||
+                package.Status != "Active")
+            {
+                return "Please select an active course package.";
+            }
+
+            if (package.PackageFee <= 0m)
+            {
+                return "The selected package has an invalid fee.";
+            }
+
+            if (!TryGetDiscount(out discount))
+            {
+                return "Enter a discount from 0 to 100.";
+            }
+
+            if (!dpEnrollmentDate.SelectedDate.HasValue ||
+                dpEnrollmentDate.SelectedDate.Value.Date >
+                    DateTime.Today)
+            {
+                return "Please select a valid enrollment date.";
+            }
+
+            if (HasActiveEnrollment(
+                student.StudentId, package.PackageId))
+            {
+                return "This student already has an active enrollment for this course package.";
+            }
+
+            return string.Empty;
+        }
         private bool TryGetDiscount(out decimal discount)
         {
             return decimal.TryParse(
@@ -354,14 +425,13 @@ namespace DSMS.Views
             bool validDiscount =
                 TryGetDiscount(out discount);
 
-            txtValidation.Text = validDiscount
-                ? string.Empty
-                : "Enter a discount from 0 to 100, with up to two decimal places.";
+            string validationError =
+                GetEnrollmentValidationError();
+
+            txtValidation.Text = validationError;
 
             btnSaveEnrollment.IsEnabled =
-                CanManageEnrollments() &&
-                package != null &&
-                validDiscount;
+                string.IsNullOrEmpty(validationError);
 
             if (package == null)
             {
@@ -394,96 +464,67 @@ namespace DSMS.Views
                 : "Invalid discount";
         }
 
-        // Save enrollment
+            // Save enrollment
 
-        private void SaveEnrollment_Click(
-            object sender, RoutedEventArgs e)
+            private void SaveEnrollment_Click(
+        object sender, RoutedEventArgs e)
+    {
+        if (!CanManageEnrollments())
+            return;
+
+        string validationError =
+            GetEnrollmentValidationError();
+
+        if (!string.IsNullOrEmpty(validationError))
         {
-            if (!CanManageEnrollments())
-                return;
-
-            Student student =
-                cmbStudent.SelectedItem as Student;
-
-            Package package =
-                cmbPackage.SelectedItem as Package;
-
-            decimal discount;
-
-            if (student == null ||
-                student.Status != "Active")
-            {
-                txtValidation.Text =
-                    "Please select an active student.";
-
-                return;
-            }
-
-            if (package == null ||
-                package.Status != "Active")
-            {
-                txtValidation.Text =
-                    "Please select an active course package.";
-
-                return;
-            }
-
-            if (!TryGetDiscount(out discount))
-            {
-                txtValidation.Text =
-                    "Enter a valid discount percentage.";
-
-                return;
-            }
-
-            if (package.PackageFee <= 0)
-            {
-                txtValidation.Text =
-                    "The selected package has an invalid fee.";
-
-                return;
-            }
-
-            if (!dpEnrollmentDate.SelectedDate.HasValue ||
-                dpEnrollmentDate.SelectedDate.Value.Date >
-                    DateTime.Today)
-            {
-                txtValidation.Text =
-                    "Please select a valid enrollment date.";
-
-                return;
-            }
-
-            DateTime enrollmentDate =
-                dpEnrollmentDate.SelectedDate.Value.Date;
-
-            int newId = enrollments.Count == 0
-                ? 1
-                : enrollments.Max(
-                    e => e.EnrollmentId) + 1;
-
-            Enrollment enrollment = CreateEnrollment(
-                newId,
-                student,
-                package,
-                discount,
-                enrollmentDate,
-                "Active");
-
-            enrollments.Add(enrollment);
-
-            EnrollmentEditor.Visibility =
-                Visibility.Collapsed;
-
-            RefreshEnrollments();
-
-            MessageBox.Show(
-                "Enrollment registered successfully.\n" +
-                "Sample data only.",
-                "Enrollment Management",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            txtValidation.Text = validationError;
+            btnSaveEnrollment.IsEnabled = false;
+            return;
         }
+
+        Student student =
+            cmbStudent.SelectedItem as Student;
+
+        Package package =
+            cmbPackage.SelectedItem as Package;
+
+        decimal discount;
+
+        if (!TryGetDiscount(out discount))
+            return;
+
+        DateTime enrollmentDate =
+            dpEnrollmentDate.SelectedDate.Value.Date;
+
+        int newId = enrollments.Count == 0
+            ? 1
+            : enrollments.Max(
+                e => e.EnrollmentId) + 1;
+
+        Enrollment enrollment = CreateEnrollment(
+            newId,
+            student,
+            package,
+            discount,
+            enrollmentDate,
+            "Active");
+
+        enrollments.Add(enrollment);
+
+        UpdateFinalFee();
+
+        EnrollmentEditor.Visibility =
+            Visibility.Collapsed;
+
+        RefreshEnrollments();
+
+        MessageBox.Show(
+            "Enrollment registered successfully.\n" +
+            "Sample data only.",
+            "Enrollment Management",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
 
         // View enrollment details
 
@@ -575,6 +616,8 @@ namespace DSMS.Views
             selected.Status = newStatus;
 
             RefreshEnrollments();
+
+            UpdateFinalFee();
         }
 
         // Close enrollment form

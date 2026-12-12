@@ -1,4 +1,3 @@
-﻿
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -299,6 +298,39 @@ namespace DSMS
                 }
 
                 MainContent.Content = new BookingsView();
+            }
+
+
+            else if (moduleName == "My Schedule")
+            {
+                if (currentRole != "Instructor")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new MyScheduleView();
+            }
+
+            else if (moduleName == "My Students")
+            {
+                if (currentRole != "Instructor")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new MyStudentsView();
             }
 
             else if (moduleName == "My Profile")
