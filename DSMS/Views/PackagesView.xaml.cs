@@ -7,12 +7,15 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using DSMS.Helpers;
 using DSMS.Models;
+using DSMS.Services;
+using MySql.Data.MySqlClient;
 
 namespace DSMS.Views
 {
     public partial class PackagesView : UserControl
     {
         private readonly List<Package> packages = new List<Package>();
+        private readonly PackageService service = new PackageService();
         private Package editingPackage;
         private bool ready;
         private bool dataAvailable;
@@ -45,11 +48,21 @@ namespace DSMS.Views
         private void LoadPackages()
         {
             packages.Clear();
-            packages.Add(new Package { PackageId = 1, PackageName = "Light Vehicle Package", VehicleCategory = "B", Transmission = "Manual", PackageFee = 45000m, TheoryLessons = 10, PracticalLessons = 20, Description = "Light vehicle training", Status = "Active" });
-            packages.Add(new Package { PackageId = 2, PackageName = "Automatic Car Package", VehicleCategory = "B", Transmission = "Automatic", PackageFee = 50000m, TheoryLessons = 10, PracticalLessons = 20, Description = "Automatic vehicle training", Status = "Active" });
-            packages.Add(new Package { PackageId = 3, PackageName = "Motorcycle Package", VehicleCategory = "A", Transmission = "Manual", PackageFee = 18000m, TheoryLessons = 5, PracticalLessons = 10, Description = "Motorcycle training", Status = "Inactive" });
-            dataAvailable = true;
-            txtDataNotice.Text = "Sample data only. Changes are not saved to MySQL.";
+            dataAvailable = false;
+            try
+            {
+                packages.AddRange(service.GetAllPackages());
+                dataAvailable = true;
+                txtDataNotice.Text = "Database records • Changes are saved to MySQL.";
+            }
+            catch (MySqlException)
+            {
+                txtDataNotice.Text = "Unable to load database records. Check the database connection and packages table, then reopen this page.";
+            }
+            catch (UnauthorizedAccessException)
+            {
+                txtDataNotice.Text = "Access denied. Please log in with an authorized account.";
+            }
             RefreshPackages();
         }
 
@@ -178,17 +191,18 @@ namespace DSMS.Views
             {
                 Package package = ReadEditor();
                 if (editingPackage == null)
-                {
-                    package.PackageId = packages.Count == 0 ? 1 : packages.Max(p => p.PackageId) + 1;
-                    packages.Add(package);
-                }
+                    service.RegisterPackage(package);
                 else
-                    packages[packages.IndexOf(editingPackage)] = package;
+                    service.UpdatePackage(package);
                 CloseEditor();
-                RefreshPackages();
-                MessageBox.Show("Package saved for UI testing.");
+                LoadPackages();
+                MessageBox.Show(dataAvailable ? "Package saved successfully." :
+                    "Package saved, but refreshing the list failed. Reopen the page before continuing.");
             }
             catch (ArgumentException ex) { MessageBox.Show(ex.Message, "Validation"); }
+            catch (UnauthorizedAccessException ex) { MessageBox.Show(ex.Message, "Access denied"); }
+            catch (InvalidOperationException ex) { MessageBox.Show(ex.Message, "Package update"); CloseEditor(); LoadPackages(); }
+            catch (MySqlException) { MessageBox.Show("Unable to confirm the save. Reopen the page and check the record before retrying.", "Database error"); CloseEditor(); LoadPackages(); }
         }
 
         private void ChangeStatus_Click(object sender, RoutedEventArgs e)
@@ -199,9 +213,16 @@ namespace DSMS.Views
             string next = selected.Status == "Active" ? "Inactive" : "Active";
             string action = next == "Active" ? "Activate" : "Deactivate";
             if (MessageBox.Show(action + " this package?", "Confirm status change", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            selected.Status = next;
-            CloseEditor();
-            RefreshPackages();
+            try
+            {
+                service.ChangePackageStatus(selected.PackageId, selected.Status, next);
+                CloseEditor();
+                LoadPackages();
+            }
+            catch (UnauthorizedAccessException ex) { MessageBox.Show(ex.Message, "Access denied"); }
+            catch (ArgumentException ex) { MessageBox.Show(ex.Message, "Validation"); }
+            catch (InvalidOperationException ex) { MessageBox.Show(ex.Message, "Status change"); CloseEditor(); LoadPackages(); }
+            catch (MySqlException) { MessageBox.Show("Unable to confirm the status change. Reopen the page and check the record before retrying.", "Database error"); CloseEditor(); LoadPackages(); }
         }
 
         private void CloseEditor()

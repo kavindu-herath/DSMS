@@ -64,7 +64,7 @@
                     <StackPanel><DockPanel><TextBlock DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Text="&#xE711;" FontSize="16"/><TextBlock Text="INACTIVE PACKAGES" FontSize="11" FontWeight="SemiBold"/></DockPanel><TextBlock x:Name="txtInactive" Text="0" FontSize="29" FontWeight="Bold" Margin="0,5,0,0"/><TextBlock Text="Inactive packages" FontSize="11" Foreground="{StaticResource Muted}"/></StackPanel>
                 </Border>
             </UniformGrid>
-            <Border Background="#FFF9E1" CornerRadius="8" Padding="10" Margin="0,0,0,12"><TextBlock x:Name="txtDataNotice" Text="Sample data only. Changes are not saved to MySQL." TextWrapping="Wrap" FontSize="11" Foreground="#775B12"/></Border>
+            <Border Background="#FFF9E1" CornerRadius="8" Padding="10" Margin="0,0,0,12"><TextBlock x:Name="txtDataNotice" Text="Loading database records..." TextWrapping="Wrap" FontSize="11" Foreground="#775B12"/></Border>
             <Border BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="13">
                 <StackPanel>
                     <TextBlock Text="Registered Course Packages" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
