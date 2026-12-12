@@ -787,6 +787,7 @@
                                 Content="Register Enrollment"
                                 Background="{StaticResource Yellow}"
                                 Style="{StaticResource Action}"
+                                IsEnabled="False"
                                 Click="SaveEnrollment_Click"/>
 
                     </StackPanel>
