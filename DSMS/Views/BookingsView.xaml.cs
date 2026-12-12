@@ -13,13 +13,13 @@ namespace DSMS.Views
 {
     public partial class BookingsView : UserControl
     {
-        // Preview rows and enrollments are fictional. Instructor and vehicle options are read from MySQL.
+        
         private readonly List<PreviewBooking> bookings = new List<PreviewBooking>();
         private bool initialized;
         private readonly InstructorService instructorService = new InstructorService();
         private readonly VehicleService vehicleService = new VehicleService();
 
-        // Preserve the original whole-hour slot grid and the instructor screen's default hours.
+       
         private static readonly TimeSpan SchoolOpeningTime = TimeSpan.FromHours(8);
         private static readonly TimeSpan SchoolClosingTime = TimeSpan.FromHours(17);
         private static readonly TimeSpan LessonDuration = TimeSpan.FromHours(1);
@@ -101,51 +101,71 @@ namespace DSMS.Views
             if (CanManageBookings()) dpFilter.SelectedDate = null;
         }
 
-        private bool LoadBookingOptions()
+        private static void LogBookingOptionsError(string operation, Exception ex)
+        {
+            
+            MySqlException mysqlError = ex as MySqlException;
+            if (mysqlError != null)
+                Trace.TraceError("Booking options: {0}; type={1}; MySQL error={2}; HResult={3}",
+                    operation, mysqlError.GetType().FullName, mysqlError.Number, mysqlError.HResult);
+            else
+                Trace.TraceError("Booking options: {0}; type={1}; HResult={2}",
+                    operation, ex.GetType().FullName, ex.HResult);
+        }
+
+        private bool LoadInstructors()
         {
             if (!CanManageBookings()) return false;
-            string operation = "Load instructors";
             try
             {
                 var instructors = instructorService.GetAllInstructors()
                     .Where(i => i.Status == "Active")
                     .OrderBy(i => i.FullName).ToList();
-
-                operation = "Load vehicles";
-                var vehicles = vehicleService.GetAllVehicles()
-                    .Where(v => v.Status == "Available")
-                    .OrderBy(v => v.RegistrationNumber).ToList();
-
-                operation = "Bind booking options";
                 cmbInstructor.DisplayMemberPath = "FullName";
                 cmbInstructor.SelectedValuePath = "InstructorId";
                 cmbInstructor.ItemsSource = instructors;
-                cmbVehicle.DisplayMemberPath = "RegistrationNumber";
-                cmbVehicle.SelectedValuePath = "VehicleId";
-                cmbVehicle.ItemsSource = vehicles;
                 return true;
             }
             catch (Exception ex)
             {
-                // Do not emit exception messages, SQL, connection strings, usernames or passwords.
-                MySqlException mysqlError = ex as MySqlException;
-                if (mysqlError != null)
-                {
-                    Trace.TraceError("Booking options: {0}; type={1}; MySQL error={2}; HResult={3}",
-                        operation, mysqlError.GetType().FullName, mysqlError.Number, mysqlError.HResult);
-                }
-                else
-                {
-                    Trace.TraceError("Booking options: {0}; type={1}; HResult={2}",
-                        operation, ex.GetType().FullName, ex.HResult);
-                }
+                LogBookingOptionsError("Load instructors", ex);
                 cmbInstructor.ItemsSource = null;
-                cmbVehicle.ItemsSource = null;
                 LoadAvailableTimeSlots();
                 MessageBox.Show(
-                    "Unable to load instructors and vehicles. Check the database connection or contact the administrator.",
+                    "Unable to load instructors. Check the database connection or contact the administrator.",
                     "Database Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
+            }
+        }
+
+        private void ClearVehicleOptions()
+        {
+            cmbVehicle.SelectedIndex = -1;
+            cmbVehicle.ItemsSource = null;
+            cmbVehicle.IsEnabled = false;
+        }
+
+        private void LoadVehicles()
+        {
+            ClearVehicleOptions();
+            if (!CanManageBookings()) return;
+            try
+            {
+                var vehicles = vehicleService.GetAllVehicles()
+                    .Where(v => v.Status == "Available")
+                    .OrderBy(v => v.RegistrationNumber).ToList();
+                cmbVehicle.DisplayMemberPath = "RegistrationNumber";
+                cmbVehicle.SelectedValuePath = "VehicleId";
+                cmbVehicle.ItemsSource = vehicles;
+                cmbVehicle.IsEnabled = vehicles.Count > 0;
+            }
+            catch (Exception ex)
+            {
+                LogBookingOptionsError("Load vehicles", ex);
+                ClearVehicleOptions();
+                MessageBox.Show(
+                    "Unable to load vehicles. Practical previews require a vehicle. Theory previews remain available. Select Theory and then Practical to retry.",
+                    "Database Error", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -153,7 +173,8 @@ namespace DSMS.Views
         {
             if (!initialized || !CanManageBookings()) return;
             Editor.Visibility = Visibility.Collapsed;
-            if (!LoadBookingOptions()) return;
+            ClearVehicleOptions();
+            if (!LoadInstructors()) return;
 
             cmbEnrollment.SelectedIndex = -1;
             cmbInstructor.SelectedIndex = -1;
@@ -176,10 +197,13 @@ namespace DSMS.Views
         {
             bool practical = (cmbLessonType.SelectedItem as string) == "Practical";
             VehicleFields.Visibility = practical ? Visibility.Visible : Visibility.Collapsed;
-            if (!practical) cmbVehicle.SelectedIndex = -1;
+            if (practical)
+                LoadVehicles();
+            else
+                ClearVehicleOptions();
         }
 
-        // Same supported formats as InstructorsView.SetWorkingDays: names and inclusive ranges.
+        
         private static int GetDayIndex(string value)
         {
             string day = (value ?? string.Empty).Trim();
@@ -207,7 +231,6 @@ namespace DSMS.Views
             return false;
         }
 
-        // Shared rule for dropdown generation and preview validation; no booking conflict lookup yet.
         private static string GetAvailabilityError(Instructor instructor, DateTime lessonStart, DateTime now)
         {
             if (instructor == null || instructor.Status != "Active") return "Select an active instructor.";
@@ -276,7 +299,9 @@ namespace DSMS.Views
             {
                 if (vehicle == null)
                 {
-                    Warn("Select a vehicle for a practical lesson.");
+                    Warn(cmbVehicle.IsEnabled
+                        ? "Select a vehicle for a practical lesson."
+                        : "No vehicle options are available. Select Theory or retry by switching back to Practical.");
                     return;
                 }
                 if (vehicle.Status != "Available")
