@@ -499,9 +499,9 @@ namespace DSMS.Views
         int newId = enrollments.Count == 0
             ? 1
             : enrollments.Max(
-                e => e.EnrollmentId) + 1;
+                item => item.EnrollmentId) + 1;
 
-        Enrollment enrollment = CreateEnrollment(
+            Enrollment enrollment = CreateEnrollment(
             newId,
             student,
             package,
