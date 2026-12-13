@@ -16,5 +16,40 @@ namespace DSMS.Models
         public string SkillRating { get; set; }
         public string Feedback { get; set; }
         public DateTime? CreatedAt { get; set; }
+
+        public string StudentName { get; set; }
+
+        public string InstructorName { get; set; }
+
+        public string RegistrationNumber { get; set; }
+
+        public string DateLabel
+        {
+            get
+            {
+                return BookingDate.ToString("dd MMM yyyy");
+            }
+        }
+
+        public string TimeLabel
+        {
+            get
+            {
+                return StartTime.ToString(@"hh\:mm") +
+                    " - " +
+                    EndTime.ToString(@"hh\:mm");
+            }
+        }
+
+        public string VehicleLabel
+        {
+            get
+            {
+                return string.IsNullOrWhiteSpace(
+                    RegistrationNumber)
+                    ? "—"
+                    : RegistrationNumber;
+            }
+        }
     }
 }

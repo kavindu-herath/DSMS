@@ -127,7 +127,7 @@
                 </Border>
             </UniformGrid>
             <Border Background="#FFF9E1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
-                <TextBlock Text="Preview only. Enrollments, instructors and vehicles are loaded from the database. Booking records are sample data. No bookings are saved." Foreground="#775B12" FontSize="11" TextWrapping="Wrap"/>
+                <TextBlock Text="Booking records are loaded from the database. New booking creation remains in preview mode." Foreground="#775B12" FontSize="11" TextWrapping="Wrap"/>
             </Border>
             <Border BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="13">
                 <StackPanel>
@@ -158,13 +158,13 @@
                     </DockPanel>
                     <DataGrid x:Name="dgBookings" Height="248" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F2F4" BorderThickness="0" Background="White" ScrollViewer.HorizontalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="45" ElementStyle="{StaticResource CellText}"/>
-                            <DataGridTextColumn Header="STUDENT" Binding="{Binding Student}" Width="135" ElementStyle="{StaticResource CellText}"/>
-                            <DataGridTextColumn Header="INSTRUCTOR" Binding="{Binding Instructor}" Width="130" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="ID" Binding="{Binding BookingId}" Width="45" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="STUDENT" Binding="{Binding StudentName}" Width="135" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="INSTRUCTOR" Binding="{Binding InstructorName}" Width="130" ElementStyle="{StaticResource CellText}"/>
                             <DataGridTextColumn Header="TYPE" Binding="{Binding LessonType}" Width="90" ElementStyle="{StaticResource CellText}"/>
                             <DataGridTextColumn Header="DATE" Binding="{Binding DateLabel}" Width="105" ElementStyle="{StaticResource CellText}"/>
                             <DataGridTextColumn Header="TIME" Binding="{Binding TimeLabel}" Width="112" ElementStyle="{StaticResource CellText}"/>
-                            <DataGridTextColumn Header="VEHICLE" Binding="{Binding Vehicle}" Width="110" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="VEHICLE" Binding="{Binding VehicleLabel}" Width="110" ElementStyle="{StaticResource CellText}"/>
                             <DataGridTemplateColumn Header="STATUS" Width="105">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
