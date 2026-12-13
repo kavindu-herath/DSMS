@@ -41,6 +41,8 @@ namespace DSMS.Views
             btnViewDetails.Click += ViewDetails_Click;
             btnReschedule.Click += Reschedule_Click;
             btnExamResult.Click += RecordResult_Click;
+            btnReExam.Click += ReExam_Click;
+            btnCancelExam.Click += CancelExam_Click;
             cmbStudent.SelectionChanged += Student_SelectionChanged;
             cmbEnrollment.SelectionChanged += Enrollment_SelectionChanged;
             txtSearch.TextChanged += Search_TextChanged;
@@ -158,6 +160,8 @@ namespace DSMS.Views
                 if (!CanManageExaminations())
                     throw new UnauthorizedAccessException("Management access has changed.");
                 ValidateCachedAccess();
+                if (!dataAvailable || !CanManageExaminations())
+                    throw new UnauthorizedAccessException("Management access has changed.");
                 return true;
             }
             finally { activeExaminationDialog = null; }
@@ -450,9 +454,8 @@ namespace DSMS.Views
             if (saved)
             {
                 RefreshData();
-                MessageBox.Show("Examination scheduled. ID: " + id +
-                    (dataAvailable ? "" : " Refresh / Retry to verify the record."),
-                    "Examination", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (dataAvailable && CanManageExaminations())
+                    txtNotice.Text = "Examination scheduled. ID: " + id;
             }
         }
 
@@ -524,23 +527,20 @@ namespace DSMS.Views
             if (saved || reload)
             {
                 RefreshData();
-                if (saved)
-                    MessageBox.Show("Examination rescheduled. ID: " + exam.ExaminationId +
-                        (dataAvailable ? "" : " Refresh / Retry to verify the record."),
-                        "Examination", MessageBoxButton.OK, MessageBoxImage.Information);
-                else if (dataAvailable)
-                    txtNotice.Text = validationMessage;
+                if (dataAvailable && CanManageExaminations())
+                    txtNotice.Text = saved ? "Examination rescheduled. ID: " + exam.ExaminationId : validationMessage;
             }
         }
 
         // Use the existing DSMS ActionButton style; no new project references are needed.
-        private bool ShowRescheduleDialog(Examination exam, out DateTime date, out TimeSpan time)
+        private bool ShowRescheduleDialog(Examination exam, out DateTime date, out TimeSpan time,
+            bool retry = false)
         {
             date = default(DateTime);
             time = default(TimeSpan);
             var dialog = new Window
             {
-                Title = "Reschedule Examination",
+                Title = retry ? "Schedule Re-examination" : "Reschedule Examination",
                 Width = 420,
                 SizeToContent = SizeToContent.Height,
                 ResizeMode = ResizeMode.NoResize,
@@ -563,13 +563,16 @@ namespace DSMS.Views
             });
             panel.Children.Add(new TextBlock
             {
-                Text = "Current: " + exam.DateLabel + " " + exam.TimeLabel,
+                Text = retry ? "Previous: " + exam.Status + " | " + exam.DateLabel + " " + exam.TimeLabel +
+                    Environment.NewLine + "A new attempt will be created; the previous attempt is preserved." :
+                    "Current: " + exam.DateLabel + " " + exam.TimeLabel,
+                TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 8, 0, 12)
             });
             panel.Children.Add(new TextBlock { Text = "New date" });
             var datePicker = new DatePicker
             {
-                SelectedDate = exam.ExamDate.Date,
+                SelectedDate = retry ? (DateTime?)null : exam.ExamDate.Date,
                 Height = 36,
                 Margin = new Thickness(0, 6, 0, 12)
             };
@@ -577,7 +580,7 @@ namespace DSMS.Views
             panel.Children.Add(new TextBlock { Text = "New time (HH:mm)" });
             var timeBox = new TextBox
             {
-                Text = exam.TimeLabel,
+                Text = retry ? string.Empty : exam.TimeLabel,
                 MaxLength = 5,
                 Height = 36,
                 Padding = new Thickness(8),
@@ -592,7 +595,7 @@ namespace DSMS.Views
             panel.Children.Add(error);
             var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
             var cancel = new Button { Content = "Cancel", IsCancel = true };
-            var save = new Button { Content = "Save Schedule", IsDefault = true };
+            var save = new Button { Content = retry ? "Schedule New Attempt" : "Save Schedule", IsDefault = true };
             Style style = TryFindResource("ActionButton") as Style;
             if (style != null) { cancel.Style = style; save.Style = style; }
             buttons.Children.Add(cancel);
@@ -611,7 +614,7 @@ namespace DSMS.Views
                     error.Text = "Enter a valid future date and time.";
                     return;
                 }
-                if (datePicker.SelectedDate.Value.Date == exam.ExamDate.Date && parsed == exam.ExamTime)
+                if (!retry && datePicker.SelectedDate.Value.Date == exam.ExamDate.Date && parsed == exam.ExamTime)
                 {
                     error.Text = "Choose a different date or time.";
                     return;
@@ -668,12 +671,8 @@ namespace DSMS.Views
             if (saved || reload)
             {
                 RefreshData();
-                if (saved)
-                    MessageBox.Show("Examination result recorded. ID: " + exam.ExaminationId +
-                        (dataAvailable ? "" : " Refresh / Retry to verify the record."),
-                        "Examination", MessageBoxButton.OK, MessageBoxImage.Information);
-                else if (dataAvailable)
-                    txtNotice.Text = validationMessage;
+                if (dataAvailable && CanManageExaminations())
+                    txtNotice.Text = saved ? "Examination result recorded. ID: " + exam.ExaminationId : validationMessage;
             }
         }
 
@@ -784,6 +783,166 @@ namespace DSMS.Views
             return true;
         }
 
+        private bool CanRetrySelectedExam()
+        {
+            Examination exam = dgExaminations.SelectedItem as Examination;
+            return !loading && dataAvailable && CanManageExaminations() && exam != null &&
+                ExaminationService.IsRetryStatus(exam.Status) &&
+                !examinations.Any(x => x.EnrollmentId == exam.EnrollmentId &&
+                    x.ExamType == exam.ExamType && (x.AttemptNumber > exam.AttemptNumber ||
+                    x.Status == "Scheduled" || x.Status == "Passed"));
+        }
+
+        private bool CanCancelSelectedExam()
+        {
+            Examination exam = dgExaminations.SelectedItem as Examination;
+            return !loading && dataAvailable && CanManageExaminations() && exam != null &&
+                exam.Status == "Scheduled" && !exam.ResultRecordedAt.HasValue &&
+                exam.ExamDate.Date.Add(exam.ExamTime) > DateTime.Now;
+        }
+
+        private void ReExam_Click(object sender, RoutedEventArgs e)
+        {
+            if (!CanRetrySelectedExam()) return;
+            Examination exam = dgExaminations.SelectedItem as Examination;
+            loading = true;
+            bool saved = false;
+            bool reload = false;
+            string validationMessage = null;
+            int id = 0;
+            UpdateActions();
+            try
+            {
+                ValidateCachedAccess();
+                DateTime date;
+                TimeSpan time;
+                if (!ShowRescheduleDialog(exam, out date, out time, true)) return;
+                ValidateCachedAccess();
+                id = service.ScheduleReExamination(exam, date, time);
+                saved = true;
+            }
+            catch (ExaminationService.ExaminationValidationException ex)
+            {
+                reload = true;
+                validationMessage = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                HandleFailure("Schedule re-examination", ex);
+                txtNotice.Text += " Verify the attempt history before retrying.";
+            }
+            finally { loading = false; UpdateActions(); }
+            if (saved || reload)
+            {
+                RefreshData();
+                if (dataAvailable && CanManageExaminations())
+                    txtNotice.Text = saved ? "New attempt scheduled. ID: " + id : validationMessage;
+            }
+        }
+
+        private void CancelExam_Click(object sender, RoutedEventArgs e)
+        {
+            if (!CanCancelSelectedExam()) return;
+            Examination exam = dgExaminations.SelectedItem as Examination;
+            loading = true;
+            bool saved = false;
+            bool reload = false;
+            string validationMessage = null;
+            UpdateActions();
+            try
+            {
+                ValidateCachedAccess();
+                string note;
+                if (!ShowCancellationDialog(exam, out note)) return;
+                ValidateCachedAccess();
+                service.CancelExamination(exam, note);
+                saved = true;
+            }
+            catch (ExaminationService.ExaminationValidationException ex)
+            {
+                reload = true;
+                validationMessage = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                HandleFailure("Cancel examination", ex);
+                txtNotice.Text += " Verify the current status before retrying.";
+            }
+            finally { loading = false; UpdateActions(); }
+            if (saved || reload)
+            {
+                RefreshData();
+                if (dataAvailable && CanManageExaminations())
+                    txtNotice.Text = saved ? "Examination cancelled. History retained. ID: " + exam.ExaminationId : validationMessage;
+            }
+        }
+
+        private bool ShowCancellationDialog(Examination exam, out string note)
+        {
+            note = null;
+            var dialog = new Window
+            {
+                Title = "Cancel Examination",
+                Width = 460,
+                SizeToContent = SizeToContent.Height,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ShowInTaskbar = false,
+                FontFamily = FontFamily,
+                Background = Background
+            };
+            Window owner = Window.GetWindow(this);
+            if (owner != null) dialog.Owner = owner;
+            else dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            var panel = new StackPanel { Margin = new Thickness(20) };
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Exam #" + exam.ExaminationId + " | " + exam.ExamType + " | Attempt " + exam.AttemptNumber +
+                    Environment.NewLine + exam.StudentName + " | " + exam.DateLabel + " " + exam.TimeLabel +
+                    Environment.NewLine + "Cancellation preserves the attempt. It does not record a result or delete history.",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            });
+            string existing = exam.Remarks ?? string.Empty;
+            int remaining = Math.Max(0, 500 - existing.Length - "Cancellation: ".Length - (existing.Length > 0 ? 3 : 0));
+            panel.Children.Add(new TextBlock { Text = "Optional cancellation note (remaining: " + remaining + ")" });
+            var noteBox = new TextBox
+            {
+                MaxLength = remaining,
+                IsEnabled = remaining > 0,
+                Height = 70,
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Padding = new Thickness(8),
+                Margin = new Thickness(0, 6, 0, 12)
+            };
+            panel.Children.Add(noteBox);
+            var confirm = new CheckBox { Content = "I confirm cancellation of this attempt.", Margin = new Thickness(0, 0, 0, 12) };
+            panel.Children.Add(confirm);
+            var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+            var back = new Button { Content = "Keep Examination", IsCancel = true };
+            var save = new Button { Content = "Confirm Cancellation", IsEnabled = false };
+            Style style = TryFindResource("ActionButton") as Style;
+            if (style != null) { back.Style = style; save.Style = style; }
+            buttons.Children.Add(back);
+            buttons.Children.Add(save);
+            panel.Children.Add(buttons);
+            string selectedNote = null;
+            confirm.Checked += (sender, args) => { save.IsEnabled = true; };
+            confirm.Unchecked += (sender, args) => { save.IsEnabled = false; };
+            save.Click += (sender, args) =>
+            {
+                if (confirm.IsChecked != true) return;
+                selectedNote = noteBox.Text.Trim();
+                dialog.DialogResult = true;
+            };
+            dialog.Content = panel;
+            if (!ShowAuthorizedExaminationDialog(dialog)) return false;
+            note = selectedNote;
+            return true;
+        }
+
         private void UpdateActions()
         {
             // Called only after InitializeComponent has completed.
@@ -794,8 +953,8 @@ namespace DSMS.Views
             btnSaveExam.IsEnabled = CanScheduleSelectedExam();
             btnReschedule.IsEnabled = CanRescheduleSelectedExam();
             btnExamResult.IsEnabled = CanRecordSelectedResult();
-            // Cancellation is implemented in a later step.
-            btnCancelExam.IsEnabled = false;
+            btnReExam.IsEnabled = CanRetrySelectedExam();
+            btnCancelExam.IsEnabled = CanCancelSelectedExam();
         }
 
         private void ClearRegistration()
@@ -829,6 +988,7 @@ namespace DSMS.Views
             btnViewDetails.IsEnabled = false;
             btnReschedule.IsEnabled = false;
             btnExamResult.IsEnabled = false;
+            btnReExam.IsEnabled = false;
             btnCancelExam.IsEnabled = false;
         }
 
