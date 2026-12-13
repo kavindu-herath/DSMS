@@ -65,5 +65,72 @@ namespace DSMS.Services
 
             return data;
         }
+
+        // Get Instructor Statistics
+
+        public DashboardData GetInstructorStatistics()
+        {
+            if (Session.CurrentUser == null)
+            {
+                throw new UnauthorizedAccessException(
+                    "Please log in first.");
+            }
+
+            if (Session.CurrentUser.GetRole() != "Admin")
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            DashboardData data = new DashboardData();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string query = @"
+                    SELECT
+                        COUNT(*) AS total_instructors,
+
+                        COUNT(CASE
+                            WHEN status = 'Active'
+                            THEN 1 END)
+                            AS active_instructors,
+
+                        COUNT(CASE
+                            WHEN status = 'Inactive'
+                            THEN 1 END)
+                            AS inactive_instructors
+
+                    FROM instructors";
+
+                using (var command =
+                    new MySqlCommand(query, connection))
+                {
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        if (reader.Read())
+                        {
+                            data.TotalInstructors =
+                                reader.GetInt32(
+                                    "total_instructors");
+
+                            data.ActiveInstructors =
+                                reader.GetInt32(
+                                    "active_instructors");
+
+                            data.InactiveInstructors =
+                                reader.GetInt32(
+                                    "inactive_instructors");
+                        }
+                    }
+                }
+            }
+
+            return data;
+        }
+
+
     }
 }
