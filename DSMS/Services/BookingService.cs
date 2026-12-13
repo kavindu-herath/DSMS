@@ -304,15 +304,16 @@ namespace DSMS.Services
         }
 
         private static void ValidateBookingInTransaction(
-    MySqlConnection connection,
-    MySqlTransaction transaction,
-    int enrollmentId,
-    int studentId,
-    int instructorId,
-    int? vehicleId,
-    string lessonType,
-    DateTime start)
-        {
+                    MySqlConnection connection,
+                    MySqlTransaction transaction,
+                    int enrollmentId,
+                    int studentId,
+                    int instructorId,
+                    int? vehicleId,
+                     string lessonType,
+                    DateTime start,
+        int excludedBookingId = 0)
+         {
             if (lessonType != "Theory" &&
                 lessonType != "Practical")
             {
@@ -485,71 +486,69 @@ namespace DSMS.Services
                 }
             }
 
-            ValidateBookingLimitsAndConflicts(
-                connection,
-                transaction,
-                enrollmentId,
-                studentId,
-                instructorId,
-                vehicleId,
-                lessonType,
-                start,
-                allocatedLessons);
+            ValidateBookingLimitsAndConflicts( connection,transaction,enrollmentId, studentId,instructorId,vehicleId, lessonType,start, allocatedLessons, excludedBookingId);
         }
 
         private static void ValidateBookingLimitsAndConflicts(
-    MySqlConnection connection,
-    MySqlTransaction transaction,
-    int enrollmentId,
-    int studentId,
-    int instructorId,
-    int? vehicleId,
-    string lessonType,
-    DateTime start,
-    int allocatedLessons)
+                    MySqlConnection connection,
+                    MySqlTransaction transaction,
+                    int enrollmentId,
+                    int studentId,
+                    int instructorId,
+                    int? vehicleId,
+                    string lessonType,
+                    DateTime start,
+                    int allocatedLessons,
+                    int excludedBookingId)
+
         {
             const string sql = @"
-        SELECT
+    SELECT
 
-        (
-            SELECT COUNT(*)
-            FROM bookings
-            WHERE enrollment_id = @enrollmentId
-                AND lesson_type = @lessonType
-                AND status IN ('Scheduled', 'Completed')
-        ) AS used_lessons,
+    (
+        SELECT COUNT(*)
+        FROM bookings
+        WHERE enrollment_id = @enrollmentId
+            AND lesson_type = @lessonType
+            AND booking_id <> @excludedBookingId
+            AND status IN ('Scheduled', 'Completed')
+    ) AS used_lessons,
 
-        (
-            SELECT COUNT(*)
-            FROM bookings
-            WHERE instructor_id = @instructorId
-                AND booking_date = @bookingDate
-                AND status IN ('Scheduled', 'Completed')
-                AND start_time < @endTime
-                AND end_time > @startTime
-        ) AS instructor_conflicts,
+    (
+        SELECT COUNT(*)
+        FROM bookings
+        WHERE instructor_id = @instructorId
+            AND booking_date = @bookingDate
+            AND booking_id <> @excludedBookingId
+            AND status IN ('Scheduled', 'Completed')
+            AND start_time < @endTime
+            AND end_time > @startTime
+    ) AS instructor_conflicts,
 
-        (
-            SELECT COUNT(*)
-            FROM bookings
-            WHERE vehicle_id = @vehicleId
-                AND booking_date = @bookingDate
-                AND status IN ('Scheduled', 'Completed')
-                AND start_time < @endTime
-                AND end_time > @startTime
-        ) AS vehicle_conflicts,
+    (
+        SELECT COUNT(*)
+        FROM bookings
+        WHERE vehicle_id = @vehicleId
+            AND booking_date = @bookingDate
+            AND booking_id <> @excludedBookingId
+            AND status IN ('Scheduled', 'Completed')
+            AND start_time < @endTime
+            AND end_time > @startTime
+    ) AS vehicle_conflicts,
 
-        (
-            SELECT COUNT(*)
-            FROM bookings b
-            INNER JOIN enrollments e
-                ON b.enrollment_id = e.enrollment_id
-            WHERE e.student_id = @studentId
-                AND b.booking_date = @bookingDate
-                AND b.status IN ('Scheduled', 'Completed')
-                AND b.start_time < @endTime
-                AND b.end_time > @startTime
-        ) AS student_conflicts";
+    (
+        SELECT COUNT(*)
+        FROM bookings b
+        INNER JOIN enrollments e
+            ON b.enrollment_id = e.enrollment_id
+        WHERE e.student_id = @studentId
+            AND b.booking_date = @bookingDate
+            AND b.booking_id <> @excludedBookingId
+            AND b.status IN ('Scheduled', 'Completed')
+            AND b.start_time < @endTime
+            AND b.end_time > @startTime
+    ) AS student_conflicts";
+
 
             using (var command =
                 new MySqlCommand(sql, connection))
@@ -558,6 +557,8 @@ namespace DSMS.Services
 
                 command.Parameters.AddWithValue(
                     "@enrollmentId", enrollmentId);
+                command.Parameters.AddWithValue(
+                    "@excludedBookingId",excludedBookingId);
 
                 command.Parameters.AddWithValue(
                     "@studentId", studentId);
@@ -622,6 +623,226 @@ namespace DSMS.Services
                 }
             }
         }
+
+        private static Booking ReadBookingForChange(
+    MySqlConnection connection,
+    MySqlTransaction transaction,
+    int bookingId,
+    bool lockRow)
+        {
+            string sql = @"
+        SELECT
+            booking_id,
+            enrollment_id,
+            instructor_id,
+            vehicle_id,
+            lesson_type,
+            booking_date,
+            start_time,
+            end_time,
+            status
+        FROM bookings
+        WHERE booking_id = @bookingId";
+
+            if (lockRow)
+            {
+                sql += " FOR UPDATE";
+            }
+
+            using (var command =
+                new MySqlCommand(sql, connection))
+            {
+                command.Transaction = transaction;
+
+                command.Parameters.AddWithValue(
+                    "@bookingId", bookingId);
+
+                using (var reader = command.ExecuteReader())
+                {
+                    if (!reader.Read())
+                    {
+                        throw new InvalidOperationException(
+                            "The booking no longer exists.");
+                    }
+
+                    return new Booking
+                    {
+                        BookingId =
+                            reader.GetInt32("booking_id"),
+
+                        EnrollmentId =
+                            reader.GetInt32("enrollment_id"),
+
+                        InstructorId =
+                            reader.GetInt32("instructor_id"),
+
+                        VehicleId =
+                            reader["vehicle_id"] == DBNull.Value
+                                ? (int?)null
+                                : reader.GetInt32("vehicle_id"),
+
+                        LessonType =
+                            reader.GetString("lesson_type"),
+
+                        BookingDate =
+                            reader.GetDateTime("booking_date"),
+
+                        StartTime =
+                            (TimeSpan)reader["start_time"],
+
+                        EndTime =
+                            (TimeSpan)reader["end_time"],
+
+                        Status =
+                            reader.GetString("status")
+                    };
+                }
+            }
+        }
+
+        public void RescheduleBooking(
+    int bookingId,
+    DateTime expectedStart,
+    DateTime newStart)
+        {
+            EnsurePermission();
+
+            if (bookingId <= 0)
+            {
+                throw new ArgumentException(
+                    "Invalid booking ID.");
+            }
+
+            ExecuteBookingTransaction<int>(
+                (connection, transaction) =>
+                {
+                    Booking original = ReadBookingForChange(
+                        connection,
+                        transaction,
+                        bookingId,
+                        false);
+
+                    int studentId = LockBookingResources(
+                        connection,
+                        transaction,
+                        original.EnrollmentId,
+                        original.InstructorId,
+                        original.VehicleId);
+
+                    Booking booking = ReadBookingForChange(
+                        connection,
+                        transaction,
+                        bookingId,
+                        true);
+
+                    if (booking.EnrollmentId != original.EnrollmentId ||
+                        booking.InstructorId != original.InstructorId ||
+                        booking.VehicleId != original.VehicleId ||
+                        booking.LessonType != original.LessonType)
+                    {
+                        throw new InvalidOperationException(
+                            "Booking details have changed. Refresh and retry.");
+                    }
+
+                    if (booking.Status != "Scheduled")
+                    {
+                        throw new InvalidOperationException(
+                            "Only scheduled bookings can be rescheduled.");
+                    }
+
+                    DateTime oldStart =
+                        booking.BookingDate.Date.Add(
+                            booking.StartTime);
+
+                    if (oldStart != expectedStart)
+                    {
+                        throw new InvalidOperationException(
+                            "The booking schedule has changed. Refresh and retry.");
+                    }
+
+                    if (oldStart <= DateTime.Now)
+                    {
+                        throw new InvalidOperationException(
+                            "Past bookings cannot be rescheduled.");
+                    }
+
+                    if (newStart == oldStart)
+                    {
+                        throw new InvalidOperationException(
+                            "Select a different date or time.");
+                    }
+
+                    ValidateBookingInTransaction(
+                        connection,
+                        transaction,
+                        booking.EnrollmentId,
+                        studentId,
+                        booking.InstructorId,
+                        booking.VehicleId,
+                        booking.LessonType,
+                        newStart,
+                        bookingId);
+
+                    return UpdateBookingSchedule(
+                        connection,
+                        transaction,
+                        bookingId,
+                        newStart);
+                });
+        }
+
+        private static int UpdateBookingSchedule(
+    MySqlConnection connection,
+    MySqlTransaction transaction,
+    int bookingId,
+    DateTime newStart)
+        {
+            const string sql = @"
+        UPDATE bookings
+        SET
+            booking_date = @bookingDate,
+            start_time = @startTime,
+            end_time = @endTime
+        WHERE booking_id = @bookingId
+            AND status = 'Scheduled'";
+
+            using (var command =
+                new MySqlCommand(sql, connection))
+            {
+                command.Transaction = transaction;
+
+                command.Parameters.AddWithValue(
+                    "@bookingId", bookingId);
+
+                command.Parameters.Add(
+                    "@bookingDate",
+                    MySqlDbType.Date).Value =
+                        newStart.Date;
+
+                command.Parameters.Add(
+                    "@startTime",
+                    MySqlDbType.Time).Value =
+                        newStart.TimeOfDay;
+
+                command.Parameters.Add(
+                    "@endTime",
+                    MySqlDbType.Time).Value =
+                        newStart.AddHours(1).TimeOfDay;
+
+                int affectedRows =
+                    command.ExecuteNonQuery();
+
+                if (affectedRows != 1)
+                {
+                    throw new InvalidOperationException(
+                        "Unable to reschedule the booking.");
+                }
+
+                return affectedRows;
+            }
+        }
+
+
 
         public int CreateBooking(
             int enrollmentId,

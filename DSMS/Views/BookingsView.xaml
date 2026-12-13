@@ -165,6 +165,7 @@
                         <Button Content="Clear date" Style="{StaticResource Action}" Margin="8,0,0,0" Click="ClearDate_Click"/>
                     </DockPanel>
                     <DataGrid x:Name="dgBookings" Height="248" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F2F4" BorderThickness="0" Background="White" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                        SelectionChanged="BookingSelection_Changed"
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ID" Binding="{Binding BookingId}" Width="45" ElementStyle="{StaticResource CellText}"/>
                             <DataGridTextColumn Header="STUDENT" Binding="{Binding StudentName}" Width="135" ElementStyle="{StaticResource CellText}"/>
@@ -202,7 +203,12 @@
                     </DataGrid>
                     <DockPanel Margin="0,12,0,0">
                         <WrapPanel DockPanel.Dock="Right">
-                            <Button Content="Reschedule" Style="{StaticResource Action}" Margin="0,0,5,0" IsEnabled="False"/>
+                            <Button x:Name="btnReschedule"
+        Content="Reschedule"
+        Style="{StaticResource Action}"
+        Margin="0,0,5,0"
+        Click="Reschedule_Click"
+        IsEnabled="False"/>
                             <Button Content="Cancel Booking" Style="{StaticResource Action}" Background="#FDE5E5" IsEnabled="False"/>
                         </WrapPanel>
                         <TextBlock x:Name="txtResults" Text="0 booking records" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="11"/>
@@ -278,6 +284,81 @@
         Click="Preview_Click"/>
                     </WrapPanel>
                 </StackPanel>
+            </Border>
+            <Border x:Name="RescheduleEditor"
+        Visibility="Collapsed"
+        BorderBrush="#E4E4E7"
+        BorderThickness="1"
+        CornerRadius="14"
+        Padding="15"
+        Margin="0,14,0,0">
+
+                <StackPanel>
+
+                    <TextBlock Text="Reschedule Booking"
+                   FontSize="19"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource Ink}"/>
+
+                    <TextBlock x:Name="txtRescheduleDetails"
+                   Margin="0,10,0,10"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource Muted}"/>
+
+                    <Grid>
+
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,8,0">
+
+                            <TextBlock Text="New lesson date"
+                           Style="{StaticResource FieldLabel}"/>
+
+                            <DatePicker x:Name="dpRescheduleDate"
+                    SelectedDateChanged="RescheduleDate_Changed"/>
+
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1">
+
+                            <TextBlock Text="New time slot"
+                           Style="{StaticResource FieldLabel}"/>
+
+                            <ComboBox x:Name="cmbRescheduleTime"
+                          IsEnabled="False"/>
+
+                        </StackPanel>
+
+                    </Grid>
+
+                    <TextBlock x:Name="txtRescheduleNotice"
+                   TextWrapping="Wrap"
+                   Margin="0,10,0,0"
+                   FontSize="11"
+                   Foreground="{StaticResource Muted}"/>
+
+                    <WrapPanel HorizontalAlignment="Right"
+                   Margin="0,14,0,0">
+
+                        <Button Content="Close"
+                    Style="{StaticResource Action}"
+                    Click="CloseReschedule_Click"
+                    Margin="0,0,8,0"/>
+
+                        <Button x:Name="btnConfirmReschedule"
+                    Content="Save New Schedule"
+                    Style="{StaticResource Action}"
+                    Background="{StaticResource Yellow}"
+                    Click="SaveReschedule_Click"
+                    IsEnabled="False"/>
+
+                    </WrapPanel>
+
+                </StackPanel>
+
             </Border>
         </StackPanel>
     </ScrollViewer>

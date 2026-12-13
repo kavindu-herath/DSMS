@@ -17,6 +17,8 @@ namespace DSMS.Views
         private readonly List<Booking> bookings = new List<Booking>();
         private bool bookingDataLoaded;
         private bool initialized;
+        private Booking rescheduleBooking;
+        private Instructor rescheduleInstructor;
         private readonly InstructorService instructorService = new InstructorService();
         private readonly VehicleService vehicleService = new VehicleService();
 
@@ -362,6 +364,7 @@ namespace DSMS.Views
             if (!initialized || !CanManageBookings()) return;
             Editor.Visibility = Visibility.Collapsed;
             ClearVehicleOptions();
+            CloseRescheduleEditor();
             if (!LoadEnrollments()) return;
             if (!LoadInstructors()) return;
 
@@ -745,9 +748,279 @@ namespace DSMS.Views
                 MessageBoxImage.Information);
 
             LoadBookings();
+            CloseRescheduleEditor();
+            btnReschedule.IsEnabled = false;
 
 
         }
+
+        private bool CanRescheduleBooking(Booking booking)
+        {
+            return booking != null &&
+                   booking.Status == "Scheduled" &&
+                   booking.BookingDate.Date.Add(
+                       booking.StartTime) > DateTime.Now;
+        }
+
+        private void BookingSelection_Changed(
+            object sender,
+            SelectionChangedEventArgs e)
+        {
+            if (btnReschedule == null)
+                return;
+
+            Booking booking =
+                dgBookings.SelectedItem as Booking;
+
+            btnReschedule.IsEnabled =
+                initialized &&
+                bookingDataLoaded &&
+                CanManageBookings() &&
+                CanRescheduleBooking(booking);
+
+            CloseRescheduleEditor();
+        }
+
+        private void Reschedule_Click(
+    object sender,
+    RoutedEventArgs e)
+        {
+            if (!initialized ||
+                !bookingDataLoaded ||
+                !CanManageBookings())
+                return;
+
+            Booking booking =
+                dgBookings.SelectedItem as Booking;
+
+            if (!CanRescheduleBooking(booking))
+            {
+                Warn("Select a future scheduled booking.");
+                return;
+            }
+
+            Instructor instructor;
+
+            try
+            {
+                instructor = instructorService
+                    .GetAllInstructors()
+                    .FirstOrDefault(i =>
+                        i.InstructorId == booking.InstructorId &&
+                        i.Status == "Active");
+            }
+            catch (Exception ex)
+            {
+                LogBookingOptionsError(
+                    "Load reschedule instructor", ex);
+
+                Warn("Unable to load instructor details.");
+                return;
+            }
+
+            if (instructor == null)
+            {
+                Warn("The assigned instructor is unavailable.");
+                return;
+            }
+
+            Editor.Visibility = Visibility.Collapsed;
+
+            rescheduleBooking = booking;
+            rescheduleInstructor = instructor;
+
+            txtRescheduleDetails.Text =
+                "Booking ID: " + booking.BookingId + "\n" +
+                "Student: " + booking.StudentName + "\n" +
+                "Instructor: " + booking.InstructorName + "\n" +
+                "Current schedule: " +
+                booking.DateLabel + " | " +
+                booking.TimeLabel;
+
+            dpRescheduleDate.DisplayDateStart =
+                DateTime.Today;
+
+            dpRescheduleDate.SelectedDate =
+                booking.BookingDate.Date;
+
+            LoadRescheduleSlots();
+
+            RescheduleEditor.Visibility =
+                Visibility.Visible;
+
+            RescheduleEditor.BringIntoView();
+        }
+
+        private void RescheduleDate_Changed(
+    object sender,
+    SelectionChangedEventArgs e)
+        {
+            LoadRescheduleSlots();
+        }
+
+        private void LoadRescheduleSlots()
+        {
+            if (cmbRescheduleTime == null ||
+                btnConfirmReschedule == null ||
+                txtRescheduleNotice == null)
+                return;
+
+            cmbRescheduleTime.ItemsSource = null;
+            cmbRescheduleTime.SelectedIndex = -1;
+            cmbRescheduleTime.IsEnabled = false;
+            btnConfirmReschedule.IsEnabled = false;
+
+            if (rescheduleBooking == null ||
+                rescheduleInstructor == null ||
+                !dpRescheduleDate.SelectedDate.HasValue)
+                return;
+
+            DateTime date =
+                dpRescheduleDate.SelectedDate.Value.Date;
+
+            DateTime oldStart =
+                rescheduleBooking.BookingDate.Date.Add(
+                    rescheduleBooking.StartTime);
+
+            DateTime now = DateTime.Now;
+
+            List<PreviewSlot> slots =
+                new List<PreviewSlot>();
+
+            for (TimeSpan time = SchoolOpeningTime;
+                 time.Add(LessonDuration) <= SchoolClosingTime;
+                 time = time.Add(LessonDuration))
+            {
+                DateTime newStart = date.Add(time);
+
+                if (newStart == oldStart)
+                    continue;
+
+                if (GetAvailabilityError(
+                    rescheduleInstructor,
+                    newStart,
+                    now) == null)
+                {
+                    slots.Add(new PreviewSlot
+                    {
+                        Hour = time.Hours
+                    });
+                }
+            }
+
+            cmbRescheduleTime.ItemsSource = slots;
+
+            cmbRescheduleTime.IsEnabled =
+                slots.Count > 0;
+
+            btnConfirmReschedule.IsEnabled =
+                slots.Count > 0;
+
+            txtRescheduleNotice.Text =
+                slots.Count > 0
+                ? "Possible time slots. Booking conflicts will be checked before saving."
+                : "No alternative time slots available.";
+        }
+
+        private void SaveReschedule_Click(
+    object sender,
+    RoutedEventArgs e)
+        {
+            if (!CanManageBookings() ||
+                !bookingDataLoaded ||
+                rescheduleBooking == null)
+                return;
+
+            PreviewSlot slot =
+                cmbRescheduleTime.SelectedItem as PreviewSlot;
+
+            if (!dpRescheduleDate.SelectedDate.HasValue ||
+                slot == null)
+            {
+                Warn("Select a new date and time slot.");
+                return;
+            }
+
+            DateTime oldStart =
+                rescheduleBooking.BookingDate.Date.Add(
+                    rescheduleBooking.StartTime);
+
+            DateTime newStart =
+                dpRescheduleDate.SelectedDate.Value.Date
+                    .AddHours(slot.Hour);
+
+            MessageBoxResult confirmation = MessageBox.Show(
+                "Change the booking schedule?\n\n" +
+                "Current: " +
+                oldStart.ToString("dd MMM yyyy HH:mm") +
+                "\nNew: " +
+                newStart.ToString("dd MMM yyyy HH:mm"),
+                "Confirm Reschedule",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+
+            if (confirmation != MessageBoxResult.Yes)
+                return;
+
+            btnConfirmReschedule.IsEnabled = false;
+
+            try
+            {
+                bookingService.RescheduleBooking(
+                    rescheduleBooking.BookingId,
+                    oldStart,
+                    newStart);
+            }
+            catch (InvalidOperationException ex)
+            {
+                Warn(ex.Message);
+                return;
+            }
+            catch (Exception ex)
+            {
+                LogBookingOptionsError(
+                    "Reschedule booking", ex);
+
+                Warn("Unable to confirm the schedule was updated. " +
+                     "Refresh the booking list before retrying.");
+                return;
+            }
+            finally
+            {
+                btnConfirmReschedule.IsEnabled = true;
+            }
+
+            CloseRescheduleEditor();
+
+            MessageBox.Show(
+                "Booking rescheduled successfully!",
+                "Booking Updated",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+
+            LoadBookings();
+        }
+
+        private void CloseRescheduleEditor()
+        {
+            rescheduleBooking = null;
+            rescheduleInstructor = null;
+
+            if (RescheduleEditor != null)
+            {
+                RescheduleEditor.Visibility =
+                    Visibility.Collapsed;
+            }
+        }
+
+        private void CloseReschedule_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            CloseRescheduleEditor();
+        }
+
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {
