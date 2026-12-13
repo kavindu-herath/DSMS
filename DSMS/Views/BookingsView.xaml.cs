@@ -13,8 +13,9 @@ namespace DSMS.Views
 {
     public partial class BookingsView : UserControl
     {
-        
-        private readonly List<PreviewBooking> bookings = new List<PreviewBooking>();
+
+        private readonly List<Booking> bookings = new List<Booking>();
+        private bool bookingDataLoaded;
         private bool initialized;
         private readonly InstructorService instructorService = new InstructorService();
         private readonly VehicleService vehicleService = new VehicleService();
@@ -40,40 +41,141 @@ namespace DSMS.Views
             return role == "Admin" || role == "Receptionist";
         }
 
-        private void UserControl_Loaded(object sender, RoutedEventArgs e)
+        private void UserControl_Loaded(
+    object sender, RoutedEventArgs e)
         {
             if (!CanManageBookings())
             {
                 IsEnabled = false;
+                bookings.Clear();
+                bookingDataLoaded = false;
                 dgBookings.ItemsSource = null;
                 return;
             }
-            if (initialized) return;
+
+            if (initialized)
+            {
+                LoadBookings();
+                return;
+            }
 
             DateTime today = DateTime.Today;
-            bookings.Add(new PreviewBooking { Id = 1, Student = "Demo Student A", Instructor = "Demo Instructor A", LessonType = "Theory", Date = today.AddDays(1), TimeLabel = "09:00 - 10:00", Vehicle = "—", Status = "Scheduled" });
-            bookings.Add(new PreviewBooking { Id = 2, Student = "Demo Student B", Instructor = "Demo Instructor B", LessonType = "Practical", Date = today.AddDays(1), TimeLabel = "10:00 - 11:00", Vehicle = "DEMO-001", Status = "Scheduled" });
-            bookings.Add(new PreviewBooking { Id = 3, Student = "Demo Student C", Instructor = "Demo Instructor A", LessonType = "Theory", Date = today.AddDays(-1), TimeLabel = "09:00 - 10:00", Vehicle = "—", Status = "Completed" });
-            bookings.Add(new PreviewBooking { Id = 4, Student = "Demo Student A", Instructor = "Demo Instructor B", LessonType = "Practical", Date = today.AddDays(-2), TimeLabel = "11:00 - 12:00", Vehicle = "DEMO-002", Status = "Cancelled" });
-            bookings.Add(new PreviewBooking { Id = 5, Student = "Demo Student B", Instructor = "Demo Instructor A", LessonType = "Theory", Date = today.AddDays(-2), TimeLabel = "14:00 - 15:00", Vehicle = "—", Status = "Absent" });
 
-            cmbTypeFilter.ItemsSource = new[] { "All types", "Theory", "Practical" };
+            cmbTypeFilter.ItemsSource =
+                new[] { "All types", "Theory", "Practical" };
+
             cmbTypeFilter.SelectedIndex = 0;
-            cmbStatusFilter.ItemsSource = new[] { "All statuses", "Scheduled", "Completed", "Cancelled", "Absent" };
+
+            cmbStatusFilter.ItemsSource =
+                new[]
+                {
+            "All statuses",
+            "Scheduled",
+            "Completed",
+            "Cancelled",
+            "Absent"
+                };
+
             cmbStatusFilter.SelectedIndex = 0;
+
             cmbEnrollment.ItemsSource = null;
-            cmbLessonType.ItemsSource = new[] { "Theory", "Practical" };
+
+            cmbLessonType.ItemsSource =
+                new[] { "Theory", "Practical" };
+
             cmbTime.ItemsSource = null;
             cmbTime.IsEnabled = false;
+
             dpBookingDate.DisplayDateStart = today;
 
             initialized = true;
-            btnNew.IsEnabled = true;
-            txtTotal.Text = bookings.Count.ToString("D2");
-            txtScheduled.Text = bookings.Count(b => b.Status == "Scheduled").ToString("D2");
-            txtCompleted.Text = bookings.Count(b => b.Status == "Completed").ToString("D2");
-            txtOther.Text = bookings.Count(b => b.Status == "Cancelled" || b.Status == "Absent").ToString("D2");
-            ApplyFilters();
+            btnRefresh.IsEnabled = true;
+
+            LoadBookings();
+        }
+
+        private void Refresh_Click( object sender, RoutedEventArgs e)
+        {
+            if (!initialized || !CanManageBookings())
+            {
+                return;
+            }
+
+            Editor.Visibility = Visibility.Collapsed;
+
+            LoadBookings();
+        }
+
+        private void LoadBookings()
+        {
+            bookingDataLoaded = false;
+
+            btnNew.IsEnabled = false;
+            Editor.Visibility = Visibility.Collapsed;
+
+            bookings.Clear();
+
+            dgBookings.ItemsSource = null;
+
+            try
+            {
+                bookings.AddRange(
+                    bookingService.GetAllBookings());
+
+                bookingDataLoaded = true;
+
+                txtTotal.Text =
+                    bookings.Count.ToString("D2");
+
+                txtScheduled.Text =
+                    bookings.Count(
+                        b => b.Status == "Scheduled")
+                        .ToString("D2");
+
+                txtCompleted.Text =
+                    bookings.Count(
+                        b => b.Status == "Completed")
+                        .ToString("D2");
+
+                txtOther.Text =
+                    bookings.Count(
+                        b => b.Status == "Cancelled" ||
+                             b.Status == "Absent")
+                        .ToString("D2");
+
+                btnNew.IsEnabled = true;
+
+                ApplyFilters();
+            }
+
+            catch (Exception ex)
+            {
+                LogBookingOptionsError(
+                    "Load bookings", ex);
+
+                bookingDataLoaded = false;
+
+                btnNew.IsEnabled = false;
+                Editor.Visibility = Visibility.Collapsed;
+
+                bookings.Clear();
+
+                dgBookings.ItemsSource = null;
+
+                txtTotal.Text = "—";
+                txtScheduled.Text = "—";
+                txtCompleted.Text = "—";
+                txtOther.Text = "—";
+
+                txtResults.Text = "Unable to load booking records. Use Refresh / Retry.";
+
+                MessageBox.Show(
+                    "Unable to load bookings. " +
+                    "Check the database connection and select Refresh / Retry.",
+                    "Database Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
         private void Filter_Changed(object sender, RoutedEventArgs e)
@@ -83,19 +185,59 @@ namespace DSMS.Views
 
         private void ApplyFilters()
         {
-            if (!CanManageBookings()) return;
+            if (!CanManageBookings() ||
+                !bookingDataLoaded)
+            {
+                return;
+            }
+
             string search = txtSearch.Text.Trim();
-            string type = cmbTypeFilter.SelectedItem as string ?? "All types";
-            string status = cmbStatusFilter.SelectedItem as string ?? "All statuses";
+
+            string type =
+                cmbTypeFilter.SelectedItem as string
+                ?? "All types";
+
+            string status =
+                cmbStatusFilter.SelectedItem as string
+                ?? "All statuses";
+
             DateTime? date = dpFilter.SelectedDate;
+
             var filtered = bookings.Where(b =>
-                (b.Student.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 b.Instructor.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0) &&
-                (type == "All types" || b.LessonType == type) &&
-                (status == "All statuses" || b.Status == status) &&
-                (!date.HasValue || b.Date.Date == date.Value.Date)).ToList();
+
+                (
+                    (b.StudentName ?? "").IndexOf(
+                        search,
+                        StringComparison.OrdinalIgnoreCase) >= 0
+
+                    ||
+
+                    (b.InstructorName ?? "").IndexOf(
+                        search,
+                        StringComparison.OrdinalIgnoreCase) >= 0
+                )
+
+                &&
+
+                (type == "All types" ||
+                 b.LessonType == type)
+
+                &&
+
+                (status == "All statuses" ||
+                 b.Status == status)
+
+                &&
+
+                (!date.HasValue ||
+                 b.BookingDate.Date == date.Value.Date)
+
+            ).ToList();
+
             dgBookings.ItemsSource = filtered;
-            txtResults.Text = filtered.Count + " preview record(s)";
+
+            txtResults.Text =
+                filtered.Count + " booking record(s)";
         }
 
         private void ClearDate_Click(object sender, RoutedEventArgs e)
@@ -317,6 +459,17 @@ namespace DSMS.Views
             Instructor instructor = cmbInstructor.SelectedItem as Instructor;
             if (instructor == null || instructor.Status != "Active" || !dpBookingDate.SelectedDate.HasValue) return;
             DateTime date = dpBookingDate.SelectedDate.Value.Date;
+            Enrollment enrollment = cmbEnrollment.SelectedItem as Enrollment;
+
+            if (enrollment != null &&
+                date < enrollment.EnrollmentDate.Date)
+            {
+                txtSlotNotice.Text =
+                    "The lesson date cannot be before " +
+                    "the enrollment date.";
+
+                return;
+            }
             DateTime now = DateTime.Now;
             List<PreviewSlot> slots = new List<PreviewSlot>();
             for (TimeSpan start = SchoolOpeningTime; start.Add(LessonDuration) <= SchoolClosingTime; start = start.Add(LessonDuration))
@@ -352,6 +505,16 @@ namespace DSMS.Views
             if (enrollment.Status != "Active")
             {
                 Warn("Select an active enrollment.");
+                return;
+            }
+
+            if (dpBookingDate.SelectedDate.Value.Date <
+                enrollment.EnrollmentDate.Date)
+            {
+                Warn(
+                    "The lesson date cannot be before " +
+                    "the enrollment date.");
+
                 return;
             }
 
@@ -413,18 +576,6 @@ enrollment.Transmission + "\n" +
             MessageBox.Show(message, "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
-        public class PreviewBooking
-        {
-            public int Id { get; set; }
-            public string Student { get; set; }
-            public string Instructor { get; set; }
-            public string LessonType { get; set; }
-            public DateTime Date { get; set; }
-            public string DateLabel { get { return Date.ToString("dd MMM yyyy"); } }
-            public string TimeLabel { get; set; }
-            public string Vehicle { get; set; }
-            public string Status { get; set; }
-        }
 
         public class PreviewSlot
         {

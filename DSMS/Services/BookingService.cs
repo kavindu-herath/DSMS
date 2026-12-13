@@ -129,5 +129,124 @@ namespace DSMS.Services
 
             return enrollments;
         }
+
+      public List<Booking> GetAllBookings()
+        {
+            EnsurePermission();
+
+            List<Booking> bookings =
+                new List<Booking>();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                const string sql = @"
+            SELECT
+                b.booking_id,
+                b.enrollment_id,
+                b.instructor_id,
+                b.vehicle_id,
+                b.lesson_type,
+                b.booking_date,
+                b.start_time,
+                b.end_time,
+                b.status,
+                b.skill_rating,
+                b.feedback,
+                b.created_at,
+                s.full_name AS student_name,
+                i.full_name AS instructor_name,
+                v.registration_number
+
+            FROM bookings b
+
+            INNER JOIN enrollments e
+                ON b.enrollment_id = e.enrollment_id
+
+            INNER JOIN students s
+                ON e.student_id = s.student_id
+
+            INNER JOIN instructors i
+                ON b.instructor_id = i.instructor_id
+
+            LEFT JOIN vehicles v
+                ON b.vehicle_id = v.vehicle_id
+
+            ORDER BY
+                b.booking_date DESC,
+                b.start_time DESC,
+                b.booking_id DESC";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        bookings.Add(new Booking
+                        {
+                            BookingId =
+                                reader.GetInt32("booking_id"),
+
+                            EnrollmentId =
+                                reader.GetInt32("enrollment_id"),
+
+                            InstructorId =
+                                reader.GetInt32("instructor_id"),
+
+                            VehicleId =
+                                reader["vehicle_id"] == DBNull.Value
+                                ? (int?)null
+                                : reader.GetInt32("vehicle_id"),
+
+                            LessonType =
+                                reader.GetString("lesson_type"),
+
+                            BookingDate =
+                                reader.GetDateTime("booking_date"),
+
+                            StartTime =
+                                (TimeSpan)reader["start_time"],
+
+                            EndTime =
+                                (TimeSpan)reader["end_time"],
+
+                            Status =
+                                reader.GetString("status"),
+
+                            SkillRating =
+                                reader["skill_rating"] == DBNull.Value
+                                ? null
+                                : reader.GetString("skill_rating"),
+
+                            Feedback =
+                                reader["feedback"] == DBNull.Value
+                                ? null
+                                : reader.GetString("feedback"),
+
+                            CreatedAt =
+                                reader["created_at"] == DBNull.Value
+                                ? (DateTime?)null
+                                : reader.GetDateTime("created_at"),
+
+                            StudentName =
+                                reader.GetString("student_name"),
+
+                            InstructorName =
+                                reader.GetString("instructor_name"),
+
+                            RegistrationNumber =
+                                reader["registration_number"] == DBNull.Value
+                                ? null
+                                : reader.GetString("registration_number")
+                        });
+                    }
+                }
+            }
+
+            return bookings;
+        }
     }
+    
 }
