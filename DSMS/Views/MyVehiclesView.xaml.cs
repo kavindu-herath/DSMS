@@ -44,10 +44,16 @@ namespace DSMS.Views
 
             if (!CanViewVehicles())
             {
+                ResetVehicleData();
+
                 PageContent.Visibility =
                     Visibility.Collapsed;
 
-                dgVehicles.ItemsSource = null;
+                MessageBox.Show(
+                    "Access denied. An active linked instructor account is required.",
+                    "Access Denied",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
 
                 return;
             }
@@ -129,35 +135,48 @@ private void Search_TextChanged(
         .ToString();
 }
 
-        private void Refresh_Click(
+    private void Refresh_Click(
     object sender,
     RoutedEventArgs e)
 {
-    if (!CanViewVehicles())
-    {
-        dataAvailable = false;
-
-        vehicles.Clear();
-
-        dgVehicles.ItemsSource = null;
-
-        txtSearch.IsEnabled = false;
-
-        UpdateSummaryCards();
-
-        PageContent.Visibility =
-            Visibility.Collapsed;
-
-        return;
-    }
-
     LoadAssignedVehicles();
 }
 
-        private void LoadAssignedVehicles()
+      private static void LogVehicleFailure(
+    string operation,
+    Exception ex)
+{
+    try
+    {
+        MySqlException mysqlException =
+            ex as MySqlException;
+
+        string errorCode =
+            mysqlException != null
+                ? mysqlException.Number.ToString()
+                : "N/A";
+
+        System.Diagnostics.Trace.TraceError(
+            "[My Vehicles] UTC={0}; " +
+            "Operation={1}; ExceptionType={2}; " +
+            "ErrorCode={3}",
+            DateTime.UtcNow.ToString("o"),
+            operation,
+            ex.GetType().Name,
+            errorCode);
+
+        System.Diagnostics.Trace.Flush();
+    }
+    catch (Exception)
+    {
+        // Logging failures must not interrupt
+        // vehicle data error recovery.
+    }
+}
+
+       private void ResetVehicleData()
 {
     dataAvailable = false;
-    UpdateSummaryCards();
 
     vehicles.Clear();
 
@@ -165,20 +184,33 @@ private void Search_TextChanged(
 
     txtSearch.IsEnabled = false;
 
+    UpdateSummaryCards();
+}
+
+        private void LoadAssignedVehicles()
+{
+    ResetVehicleData();
+
+    txtNotice.Text =
+        "Loading assigned vehicles...";
+
     try
     {
+        if (!CanViewVehicles())
+        {
+            throw new UnauthorizedAccessException();
+        }
+
         vehicles =
             vehicleService.GetMyAssignedVehicles();
-
-        dgVehicles.ItemsSource = vehicles;
 
         dataAvailable = true;
 
         txtSearch.IsEnabled = true;
 
-            FilterVehicles();
+        FilterVehicles();
 
-            UpdateSummaryCards();
+        UpdateSummaryCards();
 
         txtNotice.Text =
             vehicles.Count == 0
@@ -187,19 +219,36 @@ private void Search_TextChanged(
     }
     catch (UnauthorizedAccessException)
     {
+        ResetVehicleData();
+
         PageContent.Visibility =
             Visibility.Collapsed;
+
+        MessageBox.Show(
+            "Access denied. An active linked instructor account is required.",
+            "Access Denied",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
     }
-    catch (MySqlException)
-    {
+    catch (MySqlException ex)
+{
+    ResetVehicleData();
+
+    LogVehicleFailure("DatabaseLoad", ex);
+
         txtNotice.Text =
             "Unable to load assigned vehicles. " +
-            "Check the database connection.";
+            "Check the database connection and select Refresh / Retry.";
     }
-    catch (Exception)
-    {
+    catch (Exception ex)
+{
+    ResetVehicleData();
+
+    LogVehicleFailure("UnexpectedLoad", ex);
+
         txtNotice.Text =
-            "Unable to load vehicle records.";
+            "Unable to load vehicle records. " +
+            "Please select Refresh / Retry.";
     }
 }
     }

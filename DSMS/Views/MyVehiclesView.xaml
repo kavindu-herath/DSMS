@@ -229,7 +229,7 @@
                     Margin="0,15,0,0">
 
                 <TextBlock x:Name="txtNotice"
-                           Text="Assignment data is not connected yet."
+                           Text="Loading assigned vehicles...."
                            Foreground="#775B12"
                            TextWrapping="Wrap"/>
 

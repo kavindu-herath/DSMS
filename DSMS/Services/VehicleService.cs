@@ -131,6 +131,34 @@ namespace DSMS.Services
             {
                 connection.Open();
 
+                const string authorizationSql = @"
+    SELECT COUNT(*)
+    FROM users u
+    INNER JOIN instructors i
+        ON i.instructor_id = u.instructor_id
+    WHERE u.user_id = @userId
+        AND u.instructor_id = @instructorId
+        AND u.role = 'Instructor'
+        AND u.status = 'Active'
+        AND i.status = 'Active'";
+
+using (var authorizationCommand =
+    new MySqlCommand(authorizationSql, connection))
+{
+    authorizationCommand.Parameters.AddWithValue(
+        "@userId", instructor.UserId);
+
+    authorizationCommand.Parameters.AddWithValue(
+        "@instructorId", instructor.InstructorId);
+
+    if (Convert.ToInt32(
+        authorizationCommand.ExecuteScalar()) != 1)
+    {
+        throw new UnauthorizedAccessException(
+            "Access denied. An active linked instructor account is required.");
+    }
+}
+
                 const string sql = @"
                     SELECT DISTINCT
                         v.vehicle_id,
@@ -158,7 +186,13 @@ namespace DSMS.Services
                         AND i.status = 'Active'
                         AND b.lesson_type = 'Practical'
                         AND b.status = 'Scheduled'
-
+                    AND (
+                    b.booking_date > CURRENT_DATE()
+                    OR (
+                        b.booking_date = CURRENT_DATE()
+                        AND b.end_time > CURRENT_TIME()
+                    )
+                )
                     ORDER BY v.registration_number";
 
                 using (var command =
