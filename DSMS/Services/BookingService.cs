@@ -4,6 +4,7 @@ using DSMS.Database;
 using DSMS.Helpers;
 using DSMS.Models;
 using MySql.Data.MySqlClient;
+using System.Data;
 
 namespace DSMS.Services
 {
@@ -32,6 +33,740 @@ namespace DSMS.Services
                     "You do not have permission to manage bookings.");
             }
         }
+
+        private static readonly string[] ShortDays =
+{
+    "Mon", "Tue", "Wed", "Thu",
+    "Fri", "Sat", "Sun"
+};
+
+        private static readonly string[] FullDays =
+        {
+    "Monday", "Tuesday", "Wednesday",
+    "Thursday", "Friday", "Saturday", "Sunday"
+};
+
+        private static int GetDayIndex(string value)
+        {
+            string day = (value ?? string.Empty).Trim();
+
+            int index = Array.FindIndex(
+                ShortDays,
+                d => string.Equals(
+                    d, day,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (index < 0)
+            {
+                index = Array.FindIndex(
+                    FullDays,
+                    d => string.Equals(
+                        d, day,
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
+            return index;
+        }
+
+        private static bool IsInstructorWorkingDay(
+            Instructor instructor,
+            DateTime date)
+        {
+            if (instructor == null)
+                return false;
+
+            int selectedDay =
+                ((int)date.DayOfWeek + 6) % 7;
+
+            string raw =
+                (instructor.WorkingDays ?? string.Empty)
+                .Replace('–', '-')
+                .Replace('—', '-');
+
+            foreach (string part in raw.Split(','))
+            {
+                string[] range = part.Trim().Split('-');
+
+                int first = GetDayIndex(range[0]);
+
+                if (first < 0)
+                    continue;
+
+                if (range.Length == 1 &&
+                    first == selectedDay)
+                {
+                    return true;
+                }
+
+                if (range.Length != 2)
+                    continue;
+
+                int last = GetDayIndex(range[1]);
+
+                if (last >= first &&
+                    selectedDay >= first &&
+                    selectedDay <= last)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static string GetAvailabilityError(
+            Instructor instructor,
+            DateTime lessonStart,
+            DateTime now)
+        {
+            TimeSpan openingTime = TimeSpan.FromHours(8);
+            TimeSpan closingTime = TimeSpan.FromHours(17);
+            TimeSpan duration = TimeSpan.FromHours(1);
+
+            if (instructor == null ||
+                instructor.Status != "Active")
+            {
+                return "Select an active instructor.";
+            }
+
+            if (lessonStart <= now)
+            {
+                return "Select a future lesson time.";
+            }
+
+            if (!IsInstructorWorkingDay(
+                instructor, lessonStart.Date))
+            {
+                return "The instructor does not work on this day.";
+            }
+
+            TimeSpan start = lessonStart.TimeOfDay;
+            TimeSpan end = start.Add(duration);
+
+            if (start < openingTime ||
+                end > closingTime)
+            {
+                return "The lesson is outside school operating hours.";
+            }
+
+            if (start < instructor.StartTime ||
+                end > instructor.EndTime)
+            {
+                return "The lesson is outside the instructor's working hours.";
+            }
+
+            if ((start - openingTime).Ticks %
+                duration.Ticks != 0)
+            {
+                return "Select a valid one-hour lesson slot.";
+            }
+
+            return null;
+        }
+
+        private T ExecuteBookingTransaction<T>(
+    Func<MySqlConnection, MySqlTransaction, T> action)
+        {
+            EnsurePermission();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                using (var transaction =
+                    connection.BeginTransaction(
+                        IsolationLevel.ReadCommitted))
+                {
+                    try
+                    {
+                        T result = action(
+                            connection,
+                            transaction);
+
+                        transaction.Commit();
+
+                        return result;
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            transaction.Rollback();
+                        }
+                        catch
+                        {
+                            // Preserve the original exception.
+                        }
+
+                        throw;
+                    }
+                }
+            }
+        }
+
+        private static int LockRequiredRow(
+         MySqlConnection connection,
+         MySqlTransaction transaction,
+         string sql,
+         int id,
+         string errorMessage)
+        {
+            using (var command =
+                new MySqlCommand(sql, connection))
+            {
+                command.Transaction = transaction;
+
+                command.Parameters.AddWithValue(
+                    "@id", id);
+
+                object result = command.ExecuteScalar();
+
+                if (result == null ||
+                    result == DBNull.Value)
+                {
+                    throw new InvalidOperationException(
+                        errorMessage);
+                }
+
+                return Convert.ToInt32(result);
+            }
+        }
+
+        private static int LockBookingResources(
+    MySqlConnection connection,
+    MySqlTransaction transaction,
+    int enrollmentId,
+    int instructorId,
+    int? vehicleId)
+        {
+            // Lock enrollment and obtain student ID.
+
+            int studentId = LockRequiredRow(
+                connection,
+                transaction,
+                @"SELECT student_id
+          FROM enrollments
+          WHERE enrollment_id = @id
+          FOR UPDATE",
+                enrollmentId,
+                "The enrollment no longer exists.");
+
+            // Lock student.
+
+            LockRequiredRow(
+                connection,
+                transaction,
+                @"SELECT student_id
+          FROM students
+          WHERE student_id = @id
+          FOR UPDATE",
+                studentId,
+                "The student no longer exists.");
+
+            // Lock instructor.
+
+            LockRequiredRow(
+                connection,
+                transaction,
+                @"SELECT instructor_id
+          FROM instructors
+          WHERE instructor_id = @id
+          FOR UPDATE",
+                instructorId,
+                "The instructor no longer exists.");
+
+            // Lock vehicle when required.
+
+            if (vehicleId.HasValue)
+            {
+                LockRequiredRow(
+                    connection,
+                    transaction,
+                    @"SELECT vehicle_id
+              FROM vehicles
+              WHERE vehicle_id = @id
+              FOR UPDATE",
+                    vehicleId.Value,
+                    "The vehicle no longer exists.");
+            }
+
+            return studentId;
+        }
+
+        private static bool IsMatchingValue(string first,string second)
+        {
+            return !string.IsNullOrWhiteSpace(first) &&
+                   !string.IsNullOrWhiteSpace(second) &&
+                   string.Equals(
+                       first.Trim(),
+                       second.Trim(),
+                       StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void ValidateBookingInTransaction(
+    MySqlConnection connection,
+    MySqlTransaction transaction,
+    int enrollmentId,
+    int studentId,
+    int instructorId,
+    int? vehicleId,
+    string lessonType,
+    DateTime start)
+        {
+            if (lessonType != "Theory" &&
+                lessonType != "Practical")
+            {
+                throw new InvalidOperationException(
+                    "Invalid lesson type.");
+            }
+
+            if ((lessonType == "Practical") != vehicleId.HasValue)
+            {
+                throw new InvalidOperationException(
+                    "Invalid vehicle selection.");
+            }
+
+            const string sql = @"
+        SELECT
+            e.status AS enrollment_status,
+            s.status AS student_status,
+            e.enrollment_date,
+            e.vehicle_category AS enrollment_category,
+            e.transmission AS enrollment_transmission,
+
+            CASE
+                WHEN @lessonType = 'Theory'
+                THEN e.theory_lessons
+                ELSE e.practical_lessons
+            END AS allocated_lessons,
+
+            i.status AS instructor_status,
+            i.vehicle_category AS instructor_category,
+            i.working_days,
+            i.start_time,
+            i.end_time,
+
+            v.status AS vehicle_status,
+            v.vehicle_category,
+            v.transmission
+
+        FROM enrollments e
+
+        INNER JOIN students s
+            ON e.student_id = s.student_id
+
+        INNER JOIN instructors i
+            ON i.instructor_id = @instructorId
+
+        LEFT JOIN vehicles v
+            ON v.vehicle_id = @vehicleId
+
+        WHERE e.enrollment_id = @enrollmentId
+            AND e.student_id = @studentId";
+
+            int allocatedLessons;
+
+            using (var command =
+                new MySqlCommand(sql, connection))
+            {
+                command.Transaction = transaction;
+
+                command.Parameters.AddWithValue(
+                    "@enrollmentId", enrollmentId);
+
+                command.Parameters.AddWithValue(
+                    "@studentId", studentId);
+
+                command.Parameters.AddWithValue(
+                    "@instructorId", instructorId);
+
+                command.Parameters.AddWithValue(
+                    "@vehicleId",
+                    vehicleId.HasValue
+                        ? (object)vehicleId.Value
+                        : DBNull.Value);
+
+                command.Parameters.AddWithValue(
+                    "@lessonType", lessonType);
+
+                using (var reader = command.ExecuteReader())
+                {
+                    if (!reader.Read())
+                    {
+                        throw new InvalidOperationException(
+                            "Booking details are no longer available.");
+                    }
+
+                    if (reader.GetString("enrollment_status") != "Active" ||
+                        reader.GetString("student_status") != "Active")
+                    {
+                        throw new InvalidOperationException(
+                            "The student and enrollment must be active.");
+                    }
+
+                    if (start.Date <
+                        reader.GetDateTime("enrollment_date").Date)
+                    {
+                        throw new InvalidOperationException(
+                            "The lesson date cannot be before enrollment.");
+                    }
+
+                    string category =
+                        reader.GetString("enrollment_category");
+
+                    string transmission =
+                        reader.GetString("enrollment_transmission");
+
+                    Instructor instructor = new Instructor
+                    {
+                        InstructorId = instructorId,
+
+                        Status =
+                            reader.GetString("instructor_status"),
+
+                        VehicleCategory =
+                            reader.GetString("instructor_category"),
+
+                        WorkingDays =
+                            Convert.ToString(reader["working_days"]),
+
+                        StartTime =
+                            (TimeSpan)reader["start_time"],
+
+                        EndTime =
+                            (TimeSpan)reader["end_time"]
+                    };
+
+                    if (!IsMatchingValue(
+                        category, instructor.VehicleCategory))
+                    {
+                        throw new InvalidOperationException(
+                            "The instructor category is incompatible.");
+                    }
+
+                    string availabilityError =
+                        GetAvailabilityError(
+                            instructor, start, DateTime.Now);
+
+                    if (availabilityError != null)
+                    {
+                        throw new InvalidOperationException(
+                            availabilityError);
+                    }
+
+                    if (lessonType == "Practical")
+                    {
+                        if (reader["vehicle_status"] == DBNull.Value ||
+                            reader.GetString("vehicle_status") != "Available")
+                        {
+                            throw new InvalidOperationException(
+                                "The selected vehicle is unavailable.");
+                        }
+
+                        if (!IsMatchingValue(
+                            category,
+                            reader.GetString("vehicle_category")))
+                        {
+                            throw new InvalidOperationException(
+                                "The vehicle category is incompatible.");
+                        }
+
+                        if (!IsMatchingValue(
+                            transmission,
+                            reader.GetString("transmission")))
+                        {
+                            throw new InvalidOperationException(
+                                "The vehicle transmission is incompatible.");
+                        }
+                    }
+
+                    allocatedLessons =
+                        reader.GetInt32("allocated_lessons");
+                }
+            }
+
+            ValidateBookingLimitsAndConflicts(
+                connection,
+                transaction,
+                enrollmentId,
+                studentId,
+                instructorId,
+                vehicleId,
+                lessonType,
+                start,
+                allocatedLessons);
+        }
+
+        private static void ValidateBookingLimitsAndConflicts(
+    MySqlConnection connection,
+    MySqlTransaction transaction,
+    int enrollmentId,
+    int studentId,
+    int instructorId,
+    int? vehicleId,
+    string lessonType,
+    DateTime start,
+    int allocatedLessons)
+        {
+            const string sql = @"
+        SELECT
+
+        (
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE enrollment_id = @enrollmentId
+                AND lesson_type = @lessonType
+                AND status IN ('Scheduled', 'Completed')
+        ) AS used_lessons,
+
+        (
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE instructor_id = @instructorId
+                AND booking_date = @bookingDate
+                AND status IN ('Scheduled', 'Completed')
+                AND start_time < @endTime
+                AND end_time > @startTime
+        ) AS instructor_conflicts,
+
+        (
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE vehicle_id = @vehicleId
+                AND booking_date = @bookingDate
+                AND status IN ('Scheduled', 'Completed')
+                AND start_time < @endTime
+                AND end_time > @startTime
+        ) AS vehicle_conflicts,
+
+        (
+            SELECT COUNT(*)
+            FROM bookings b
+            INNER JOIN enrollments e
+                ON b.enrollment_id = e.enrollment_id
+            WHERE e.student_id = @studentId
+                AND b.booking_date = @bookingDate
+                AND b.status IN ('Scheduled', 'Completed')
+                AND b.start_time < @endTime
+                AND b.end_time > @startTime
+        ) AS student_conflicts";
+
+            using (var command =
+                new MySqlCommand(sql, connection))
+            {
+                command.Transaction = transaction;
+
+                command.Parameters.AddWithValue(
+                    "@enrollmentId", enrollmentId);
+
+                command.Parameters.AddWithValue(
+                    "@studentId", studentId);
+
+                command.Parameters.AddWithValue(
+                    "@instructorId", instructorId);
+
+                command.Parameters.AddWithValue(
+                    "@vehicleId",
+                    vehicleId.HasValue
+                        ? (object)vehicleId.Value
+                        : DBNull.Value);
+
+                command.Parameters.AddWithValue(
+                    "@lessonType", lessonType);
+
+                command.Parameters.Add(
+                    "@bookingDate",
+                    MySqlDbType.Date).Value = start.Date;
+
+                command.Parameters.Add(
+                    "@startTime",
+                    MySqlDbType.Time).Value = start.TimeOfDay;
+
+                command.Parameters.Add(
+                    "@endTime",
+                    MySqlDbType.Time).Value =
+                        start.AddHours(1).TimeOfDay;
+
+                using (var reader = command.ExecuteReader())
+                {
+                    if (!reader.Read())
+                    {
+                        throw new InvalidOperationException(
+                            "Unable to validate booking availability.");
+                    }
+
+                    if (reader.GetInt64("used_lessons") >=
+                        allocatedLessons)
+                    {
+                        throw new InvalidOperationException(
+                            "No remaining lessons are available.");
+                    }
+
+                    if (reader.GetInt64("instructor_conflicts") > 0)
+                    {
+                        throw new InvalidOperationException(
+                            "The instructor is already booked.");
+                    }
+
+                    if (reader.GetInt64("vehicle_conflicts") > 0)
+                    {
+                        throw new InvalidOperationException(
+                            "The vehicle is already booked.");
+                    }
+
+                    if (reader.GetInt64("student_conflicts") > 0)
+                    {
+                        throw new InvalidOperationException(
+                            "The student is already booked.");
+                    }
+                }
+            }
+        }
+
+        public int CreateBooking(
+            int enrollmentId,
+            int instructorId,
+            int? vehicleId,
+            string lessonType,
+            DateTime start)
+        {
+            EnsurePermission();
+
+            if (enrollmentId <= 0 ||
+                instructorId <= 0)
+            {
+                throw new ArgumentException(
+                    "Invalid booking details.");
+            }
+
+            if (lessonType != "Theory" &&
+                lessonType != "Practical")
+            {
+                throw new ArgumentException(
+                    "Invalid lesson type.");
+            }
+
+            if ((lessonType == "Practical") != vehicleId.HasValue ||
+                (vehicleId.HasValue && vehicleId.Value <= 0))
+            {
+                throw new ArgumentException(
+                    "Invalid vehicle selection.");
+            }
+
+            return ExecuteBookingTransaction<int>(
+                (connection, transaction) =>
+                {
+                    int studentId = LockBookingResources(
+                        connection,
+                        transaction,
+                        enrollmentId,
+                        instructorId,
+                        vehicleId);
+
+                    ValidateBookingInTransaction(
+                        connection,
+                        transaction,
+                        enrollmentId,
+                        studentId,
+                        instructorId,
+                        vehicleId,
+                        lessonType,
+                        start);
+
+                    return InsertBooking(
+                        connection,
+                        transaction,
+                        enrollmentId,
+                        instructorId,
+                        vehicleId,
+                        lessonType,
+                        start);
+                });
+        }
+
+        private static int InsertBooking(
+    MySqlConnection connection,
+    MySqlTransaction transaction,
+    int enrollmentId,
+    int instructorId,
+    int? vehicleId,
+    string lessonType,
+    DateTime start)
+        {
+            const string sql = @"
+        INSERT INTO bookings
+        (
+            enrollment_id,
+            instructor_id,
+            vehicle_id,
+            lesson_type,
+            booking_date,
+            start_time,
+            end_time,
+            status
+        )
+        VALUES
+        (
+            @enrollmentId,
+            @instructorId,
+            @vehicleId,
+            @lessonType,
+            @bookingDate,
+            @startTime,
+            @endTime,
+            'Scheduled'
+        )";
+
+            using (var command =
+                new MySqlCommand(sql, connection))
+            {
+                command.Transaction = transaction;
+
+                command.Parameters.AddWithValue(
+                    "@enrollmentId", enrollmentId);
+
+                command.Parameters.AddWithValue(
+                    "@instructorId", instructorId);
+
+                command.Parameters.AddWithValue(
+                    "@vehicleId",
+                    vehicleId.HasValue
+                        ? (object)vehicleId.Value
+                        : DBNull.Value);
+
+                command.Parameters.AddWithValue(
+                    "@lessonType", lessonType);
+
+                command.Parameters.Add(
+                    "@bookingDate",
+                    MySqlDbType.Date).Value = start.Date;
+
+                command.Parameters.Add(
+                    "@startTime",
+                    MySqlDbType.Time).Value =
+                        start.TimeOfDay;
+
+                command.Parameters.Add(
+                    "@endTime",
+                    MySqlDbType.Time).Value =
+                        start.AddHours(1).TimeOfDay;
+
+                int affectedRows =
+                    command.ExecuteNonQuery();
+
+                if (affectedRows != 1)
+                {
+                    throw new InvalidOperationException(
+                        "Unable to save the booking.");
+                }
+
+                return Convert.ToInt32(
+                    command.LastInsertedId);
+            }
+        }
+
+
+
 
         public List<Enrollment> GetActiveEnrollments()
         {

@@ -26,8 +26,7 @@ namespace DSMS.Views
         private static readonly TimeSpan SchoolOpeningTime = TimeSpan.FromHours(8);
         private static readonly TimeSpan SchoolClosingTime = TimeSpan.FromHours(17);
         private static readonly TimeSpan LessonDuration = TimeSpan.FromHours(1);
-        private static readonly string[] ShortDays = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
-        private static readonly string[] FullDays = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+       
 
         public BookingsView()
         {
@@ -42,7 +41,7 @@ namespace DSMS.Views
         }
 
         private void UserControl_Loaded(
-    object sender, RoutedEventArgs e)
+        object sender, RoutedEventArgs e)
         {
             if (!CanManageBookings())
             {
@@ -393,46 +392,17 @@ namespace DSMS.Views
                 ClearVehicleOptions();
         }
 
-        
-        private static int GetDayIndex(string value)
+        private static string GetAvailabilityError(
+                 Instructor instructor,
+                 DateTime lessonStart,
+                 DateTime now)
         {
-            string day = (value ?? string.Empty).Trim();
-            int index = Array.FindIndex(ShortDays, d => string.Equals(d, day, StringComparison.OrdinalIgnoreCase));
-            if (index < 0)
-                index = Array.FindIndex(FullDays, d => string.Equals(d, day, StringComparison.OrdinalIgnoreCase));
-            return index;
+            return BookingService.GetAvailabilityError(
+                instructor,
+                lessonStart,
+                now);
         }
 
-        private static bool IsInstructorWorkingDay(Instructor instructor, DateTime date)
-        {
-            if (instructor == null) return false;
-            int selectedDay = ((int)date.DayOfWeek + 6) % 7;
-            string raw = (instructor.WorkingDays ?? string.Empty).Replace('–', '-').Replace('—', '-');
-            foreach (string part in raw.Split(','))
-            {
-                string[] range = part.Trim().Split('-');
-                int first = GetDayIndex(range[0]);
-                if (first < 0) continue;
-                if (range.Length == 1 && first == selectedDay) return true;
-                if (range.Length != 2) continue;
-                int last = GetDayIndex(range[1]);
-                if (last >= first && selectedDay >= first && selectedDay <= last) return true;
-            }
-            return false;
-        }
-
-        private static string GetAvailabilityError(Instructor instructor, DateTime lessonStart, DateTime now)
-        {
-            if (instructor == null || instructor.Status != "Active") return "Select an active instructor.";
-            if (lessonStart <= now) return "Select a future lesson time.";
-            if (!IsInstructorWorkingDay(instructor, lessonStart.Date)) return "The instructor does not work on this day.";
-            TimeSpan start = lessonStart.TimeOfDay;
-            TimeSpan end = start.Add(LessonDuration);
-            if (start < SchoolOpeningTime || end > SchoolClosingTime) return "The lesson is outside school operating hours.";
-            if (start < instructor.StartTime || end > instructor.EndTime) return "The lesson is outside the instructor's working hours.";
-            if ((start - SchoolOpeningTime).Ticks % LessonDuration.Ticks != 0) return "Select a valid one-hour lesson slot.";
-            return null;
-        }
 
         private bool ValidateInstructorAvailability(Instructor instructor, DateTime lessonStart)
         {
