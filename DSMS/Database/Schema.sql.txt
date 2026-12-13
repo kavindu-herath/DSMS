@@ -247,6 +247,15 @@ CREATE TABLE IF NOT EXISTS payments
 
     reference_number VARCHAR(100) NULL,
 
+        unique_transaction_reference VARCHAR(100)
+        GENERATED ALWAYS AS (
+            CASE
+                WHEN payment_method IN ('Card', 'Bank Transfer')
+                THEN UPPER(TRIM(reference_number))
+                ELSE NULL
+            END
+        ) STORED,
+
     payment_date DATE NOT NULL,
 
     received_by_user_id INT NOT NULL,
@@ -278,6 +287,12 @@ CREATE TABLE IF NOT EXISTS payments
                     TRIM(reference_number)
                 ) > 0
             )
+        ),
+
+        CONSTRAINT uq_payment_method_reference
+        UNIQUE (
+            payment_method,
+            unique_transaction_reference
         ),
 
     INDEX idx_payment_enrollment

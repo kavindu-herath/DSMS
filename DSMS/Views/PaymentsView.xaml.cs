@@ -94,22 +94,32 @@ namespace DSMS.Views
     string operation,
     Exception ex)
 {
-    MySqlException mysqlException =
-        ex as MySqlException;
+    try
+    {
+        MySqlException mysqlException =
+            ex as MySqlException;
 
-    string errorCode =
-        mysqlException != null
-            ? mysqlException.Number.ToString()
-            : "N/A";
+        string errorCode =
+            mysqlException != null
+                ? mysqlException.Number.ToString()
+                : "N/A";
 
-    Trace.TraceError(
-        "[Payment Management] UTC={0}; " +
-        "Operation={1}; ExceptionType={2}; " +
-        "ErrorCode={3}",
-        DateTime.UtcNow.ToString("o"),
-        operation,
-        ex.GetType().Name,
-        errorCode);
+        Trace.TraceError(
+            "[Payment Management] UTC={0}; " +
+            "Operation={1}; ExceptionType={2}; " +
+            "ErrorCode={3}",
+            DateTime.UtcNow.ToString("o"),
+            operation,
+            ex.GetType().Name,
+            errorCode);
+
+        Trace.Flush();
+    }
+    catch (Exception)
+    {
+        // Logging failures must not interrupt
+        // payment error recovery.
+    }
 }
 
     private bool LoadDatabaseData()
@@ -242,6 +252,15 @@ namespace DSMS.Views
 
         private void UpdateSummaryCards()
         {
+            if (!dataAvailable)
+            {
+                    txtTotalCollected.Text = "Unavailable";
+                    txtOutstanding.Text = "Unavailable";
+                    txtFullyPaid.Text = "-";
+                    txtPartiallyPaid.Text = "-";
+
+                return;
+            }
             decimal collected =
                 payments.Sum(x => x.Amount);
 
@@ -297,6 +316,21 @@ namespace DSMS.Views
             if (!ready)
                 return;
 
+                if (!dataAvailable)
+        {
+            dgPayments.ItemsSource = null;
+            dgPayments.SelectedItem = null;
+
+                    btnViewDetails.IsEnabled = false;
+                    btnViewReceipt.IsEnabled = false;
+                    btnNewPayment.IsEnabled = false;
+                    btnSavePayment.IsEnabled = false;
+
+                UpdateSummaryCards();
+
+                return;
+        }
+
             string search =
                 txtSearch.Text.Trim();
 
@@ -329,8 +363,8 @@ namespace DSMS.Views
             object sender,
             TextChangedEventArgs e)
         {
-            if (!ready)
-                return;
+            if (!ready || !dataAvailable)
+            return;
 
             RefreshPayments();
         }
@@ -755,6 +789,41 @@ namespace DSMS.Views
         {
             paymentService.RegisterPayment(payment);
         }
+
+
+catch (UnauthorizedAccessException)
+{
+    PaymentEditor.Visibility =
+        Visibility.Collapsed;
+
+    btnSavePayment.IsEnabled = false;
+    btnNewPayment.IsEnabled = false;
+
+    MessageBox.Show(
+        "Access denied.",
+        "Permission Error",
+        MessageBoxButton.OK,
+        MessageBoxImage.Warning);
+
+    return;
+}
+catch (PaymentValidationException ex)
+{
+    PaymentEditor.Visibility =
+        Visibility.Collapsed;
+
+    btnSavePayment.IsEnabled = false;
+
+    MessageBox.Show(
+        ex.Message,
+        "Payment Validation",
+        MessageBoxButton.OK,
+        MessageBoxImage.Warning);
+
+    LoadDatabaseData();
+    return;
+}
+
         catch (Exception ex)
         {
             LogDatabaseFailure("Register", ex);

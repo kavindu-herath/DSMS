@@ -8,6 +8,22 @@ using MySql.Data.MySqlClient;
 
 namespace DSMS.Services
 {
+
+    public class PaymentValidationException : Exception
+{
+    public PaymentValidationException(string message)
+        : base(message)
+    {
+    }
+
+    public PaymentValidationException(
+        string message,
+        Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
     public class PaymentService
     {
         private readonly DatabaseConnection db =
@@ -129,13 +145,13 @@ namespace DSMS.Services
         {
             if (payment == null)
             {
-                throw new ArgumentException(
+                throw new PaymentValidationException(
                     "Payment details are required.");
             }
 
             if (payment.EnrollmentId <= 0)
             {
-                throw new ArgumentException(
+                throw new PaymentValidationException(
                     "Please select a valid enrollment.");
             }
 
@@ -143,7 +159,7 @@ namespace DSMS.Services
                 payment.Amount > 99999999.99m ||
                 Math.Round(payment.Amount, 2) != payment.Amount)
             {
-                throw new ArgumentException(
+                throw new PaymentValidationException(
                     "Enter a valid payment amount.");
             }
 
@@ -151,7 +167,7 @@ namespace DSMS.Services
                 payment.PaymentMethod != "Card" &&
                 payment.PaymentMethod != "Bank Transfer")
             {
-                throw new ArgumentException(
+                throw new PaymentValidationException(
                     "Select a valid payment method.");
             }
 
@@ -160,21 +176,21 @@ namespace DSMS.Services
 
             if (reference.Length > MaxReferenceLength)
             {
-                throw new ArgumentException(
+                throw new PaymentValidationException(
                     "Reference number cannot exceed 100 characters.");
             }
 
             if (payment.PaymentMethod != "Cash" &&
                 string.IsNullOrWhiteSpace(reference))
             {
-                throw new ArgumentException(
+                throw new PaymentValidationException(
                     "Transaction reference number is required.");
             }
 
             if (payment.PaymentDate.Year < 1000 ||
                 payment.PaymentDate.Date > DateTime.Today)
             {
-                throw new ArgumentException(
+                throw new PaymentValidationException(
                     "Select a valid payment date.");
             }
         }
@@ -239,99 +255,112 @@ namespace DSMS.Services
                             }
                         }
 
-                        // Validate and lock enrollment
+                        // Find student before acquiring enrollment lock
 
-                        decimal finalFee;
-                        DateTime enrollmentDate;
-                        int studentId;
-                        string enrollmentStatus;
+                    int studentId;
 
-                        const string enrollmentSql = @"
-                            SELECT
-                                student_id,
-                                final_fee,
-                                enrollment_date,
-                                status
-                            FROM enrollments
-                            WHERE enrollment_id = @enrollmentId
-                            FOR UPDATE";
+                    const string lookupSql = @"
+                        SELECT student_id
+                        FROM enrollments
+                        WHERE enrollment_id = @enrollmentId";
 
-                        using (var command =
-                            new MySqlCommand(
-                                enrollmentSql,
-                                connection,
-                                transaction))
+                    using (var command = new MySqlCommand(
+                        lookupSql, connection, transaction))
+                    {
+                        command.Parameters.AddWithValue(
+                            "@enrollmentId", payment.EnrollmentId);
+
+                        object result = command.ExecuteScalar();
+
+                        if (result == null || result == DBNull.Value)
                         {
-                            command.Parameters.AddWithValue(
-                                "@enrollmentId",
-                                payment.EnrollmentId);
+                            throw new PaymentValidationException(
+                                "Enrollment was not found.");
+                        }
 
-                            using (var reader =
-                                command.ExecuteReader())
+                        studentId = Convert.ToInt32(result);
+                    }
+
+                    // Lock and validate student first
+
+                    const string studentSql = @"
+                        SELECT status
+                        FROM students
+                        WHERE student_id = @studentId
+                        FOR UPDATE";
+
+                    using (var command = new MySqlCommand(
+                        studentSql, connection, transaction))
+                    {
+                        command.Parameters.AddWithValue(
+                            "@studentId", studentId);
+
+                        object status = command.ExecuteScalar();
+
+                        if (status == null ||
+                            Convert.ToString(status) != "Active")
+                        {
+                            throw new PaymentValidationException(
+                                "The selected student is not active.");
+                        }
+                    }
+
+                    // Lock and validate enrollment second
+
+                    decimal finalFee;
+                    DateTime enrollmentDate;
+                    string enrollmentStatus;
+
+                    const string enrollmentSql = @"
+                        SELECT student_id,
+                            final_fee,
+                            enrollment_date,
+                            status
+                        FROM enrollments
+                        WHERE enrollment_id = @enrollmentId
+                        FOR UPDATE";
+
+                    using (var command = new MySqlCommand(
+                        enrollmentSql, connection, transaction))
+                    {
+                        command.Parameters.AddWithValue(
+                            "@enrollmentId", payment.EnrollmentId);
+
+                        using (var reader = command.ExecuteReader())
+                        {
+                            if (!reader.Read())
                             {
-                                if (!reader.Read())
-                                {
-                                    throw new InvalidOperationException(
-                                        "Enrollment was not found.");
-                                }
-
-                                studentId =
-                                    reader.GetInt32("student_id");
-
-                                finalFee =
-                                    reader.GetDecimal("final_fee");
-
-                                enrollmentDate =
-                                    reader.GetDateTime(
-                                        "enrollment_date").Date;
-
-                                enrollmentStatus =
-                                    reader.GetString("status");
+                                throw new PaymentValidationException(
+                                    "Enrollment was not found.");
                             }
-                        }
 
-                        if (enrollmentStatus != "Active" &&
-                            enrollmentStatus != "Completed")
-                        {
-                            throw new InvalidOperationException(
-                                "This enrollment is not eligible for payments.");
-                        }
-
-                        // Validate actual student status
-
-                        const string studentSql = @"
-                            SELECT status
-                            FROM students
-                            WHERE student_id = @studentId
-                            FOR UPDATE";
-
-                        using (var command =
-                            new MySqlCommand(
-                                studentSql,
-                                connection,
-                                transaction))
-                        {
-                            command.Parameters.AddWithValue(
-                                "@studentId",
-                                studentId);
-
-                            object status =
-                                command.ExecuteScalar();
-
-                            if (status == null ||
-                                Convert.ToString(status) != "Active")
+                            if (reader.GetInt32("student_id") != studentId)
                             {
-                                throw new InvalidOperationException(
-                                    "The selected student is not active.");
+                                throw new PaymentValidationException(
+                                    "Enrollment details have changed. Refresh and try again.");
                             }
-                        }
 
-                        if (payment.PaymentDate.Date <
-                            enrollmentDate)
-                        {
-                            throw new ArgumentException(
-                                "Payment date cannot be earlier than the enrollment date.");
+                            finalFee = reader.GetDecimal("final_fee");
+
+                            enrollmentDate = reader.GetDateTime(
+                                "enrollment_date").Date;
+
+                            enrollmentStatus = reader.GetString("status");
                         }
+                    }
+
+                    if (enrollmentStatus != "Active" &&
+                        enrollmentStatus != "Completed")
+                    {
+                        throw new PaymentValidationException(
+                            "This enrollment is not eligible for payments.");
+                    }
+
+                    if (payment.PaymentDate.Date < enrollmentDate)
+                    {
+                        throw new PaymentValidationException(
+                            "Payment date cannot be earlier than the enrollment date.");
+                            }
 
                         // Calculate actual total payments
 
@@ -361,13 +390,13 @@ namespace DSMS.Services
 
                         if (outstanding <= 0m)
                         {
-                            throw new InvalidOperationException(
+                            throw new PaymentValidationException(
                                 "This enrollment is fully paid.");
                         }
 
                         if (payment.Amount > outstanding)
                         {
-                            throw new InvalidOperationException(
+                            throw new PaymentValidationException(
                                 "Payment exceeds the outstanding balance.");
                         }
 
@@ -431,7 +460,20 @@ namespace DSMS.Services
                                 "@receivedBy",
                                 receivedByUserId);
 
-                            command.ExecuteNonQuery();
+                            try
+                            {
+                                command.ExecuteNonQuery();
+                            }
+                            catch (MySqlException ex)
+                                when (ex.Number == 1062 &&
+                                    ex.Message.IndexOf(
+                                        "uq_payment_method_reference",
+                                        StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                throw new PaymentValidationException(
+                                    "This transaction reference number has already " +
+                                    "been used for the selected payment method.", ex);
+                            }
 
                             paymentId = checked(
                                 (int)command.LastInsertedId);
