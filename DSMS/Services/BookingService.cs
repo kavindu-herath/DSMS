@@ -239,19 +239,34 @@ namespace DSMS.Services
     int instructorId,
     int? vehicleId)
         {
-            // Lock enrollment and obtain student ID.
+            int studentId;
 
-            int studentId = LockRequiredRow(
-                connection,
-                transaction,
+            // Read student ID without locking enrollment.
+
+            using (var command = new MySqlCommand(
                 @"SELECT student_id
           FROM enrollments
-          WHERE enrollment_id = @id
-          FOR UPDATE",
-                enrollmentId,
-                "The enrollment no longer exists.");
+          WHERE enrollment_id = @id",
+                connection))
+            {
+                command.Transaction = transaction;
 
-            // Lock student.
+                command.Parameters.AddWithValue(
+                    "@id", enrollmentId);
+
+                object result = command.ExecuteScalar();
+
+                if (result == null ||
+                    result == DBNull.Value)
+                {
+                    throw new InvalidOperationException(
+                        "The enrollment no longer exists.");
+                }
+
+                studentId = Convert.ToInt32(result);
+            }
+
+            // 1. Lock Student
 
             LockRequiredRow(
                 connection,
@@ -263,7 +278,27 @@ namespace DSMS.Services
                 studentId,
                 "The student no longer exists.");
 
-            // Lock instructor.
+            // 2. Lock Enrollment
+
+            int lockedStudentId = LockRequiredRow(
+                connection,
+                transaction,
+                @"SELECT student_id
+          FROM enrollments
+          WHERE enrollment_id = @id
+          FOR UPDATE",
+                enrollmentId,
+                "The enrollment no longer exists.");
+
+            // Revalidate enrollment ownership.
+
+            if (lockedStudentId != studentId)
+            {
+                throw new InvalidOperationException(
+                    "Enrollment details have changed. Refresh and retry.");
+            }
+
+            // 3. Lock Instructor
 
             LockRequiredRow(
                 connection,
@@ -275,7 +310,7 @@ namespace DSMS.Services
                 instructorId,
                 "The instructor no longer exists.");
 
-            // Lock vehicle when required.
+            // 4. Lock Vehicle
 
             if (vehicleId.HasValue)
             {

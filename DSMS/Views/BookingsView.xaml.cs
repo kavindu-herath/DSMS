@@ -107,22 +107,39 @@ namespace DSMS.Views
             LoadBookings();
         }
 
-        
-
-        private void LoadBookings()
+        private void RequireBookingRefresh()
         {
-            CloseRescheduleEditor();
-            btnReschedule.IsEnabled = false;
-            btnCancelBooking.IsEnabled = false;
-
             bookingDataLoaded = false;
 
             btnNew.IsEnabled = false;
+            btnSaveBooking.IsEnabled = false;
+            btnReschedule.IsEnabled = false;
+            btnCancelBooking.IsEnabled = false;
+            btnConfirmReschedule.IsEnabled = false;
+
             Editor.Visibility = Visibility.Collapsed;
+
+            CloseRescheduleEditor();
 
             bookings.Clear();
 
             dgBookings.ItemsSource = null;
+
+            txtTotal.Text = "—";
+            txtScheduled.Text = "—";
+            txtCompleted.Text = "—";
+            txtOther.Text = "—";
+
+            txtResults.Text =
+                "Refresh / Retry to load booking records.";
+        }
+
+       
+            private void LoadBookings()
+        {
+            RequireBookingRefresh();
+
+            
 
             try
             {
@@ -150,9 +167,10 @@ namespace DSMS.Views
                              b.Status == "Absent")
                         .ToString("D2");
 
-                btnNew.IsEnabled = true;
-
                 ApplyFilters();
+
+                btnNew.IsEnabled = true;
+                btnSaveBooking.IsEnabled = true;
             }
 
             catch (Exception ex)
@@ -160,21 +178,7 @@ namespace DSMS.Views
                 LogBookingOptionsError(
                     "Load bookings", ex);
 
-                bookingDataLoaded = false;
-
-                btnNew.IsEnabled = false;
-                Editor.Visibility = Visibility.Collapsed;
-
-                bookings.Clear();
-
-                dgBookings.ItemsSource = null;
-
-                txtTotal.Text = "—";
-                txtScheduled.Text = "—";
-                txtCompleted.Text = "—";
-                txtOther.Text = "—";
-
-                txtResults.Text = "Unable to load booking records. Use Refresh / Retry.";
+                RequireBookingRefresh();
 
                 MessageBox.Show(
                     "Unable to load bookings. " +
@@ -183,6 +187,7 @@ namespace DSMS.Views
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
+        }
         }
 
         private void Filter_Changed(object sender, RoutedEventArgs e)
@@ -367,7 +372,12 @@ namespace DSMS.Views
 
         private void New_Click(object sender, RoutedEventArgs e)
         {
-            if (!initialized || !CanManageBookings()) return;
+            if (!initialized ||
+                    !bookingDataLoaded ||
+                    !CanManageBookings())
+            {
+                return;
+            }
             Editor.Visibility = Visibility.Collapsed;
             ClearVehicleOptions();
             CloseRescheduleEditor();
@@ -465,7 +475,12 @@ namespace DSMS.Views
 
         private void Preview_Click(object sender, RoutedEventArgs e)
         {
-            if (!initialized || !CanManageBookings()) return;
+            if (!initialized ||
+                !bookingDataLoaded ||
+                !CanManageBookings())
+            {
+                return;
+            }
             string type = cmbLessonType.SelectedItem as string;
             Enrollment enrollment = cmbEnrollment.SelectedItem as Enrollment;
             PreviewSlot slot = cmbTime.SelectedItem as PreviewSlot;
@@ -730,31 +745,31 @@ namespace DSMS.Views
                 Warn(ex.Message);
                 return;
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                LogBookingOptionsError("Save booking", ex);
+                RequireBookingRefresh();
 
-                Warn("Unable to confirm the booking was saved. " +
-                     "Refresh the booking list before retrying.");
+                LogBookingOptionsError(
+                    "Save booking", ex);
+
+                Warn(ex.Message +
+                    "\n\nRefresh / Retry and verify booking records before retrying.");
 
                 return;
             }
-            finally
+            catch (Exception ex)
             {
-                btnSaveBooking.IsEnabled = true;
+                RequireBookingRefresh();
+
+                LogBookingOptionsError(
+                    "Save booking", ex);
+
+                Warn(
+                    "Unable to confirm the booking was saved. " +
+                    "Refresh / Retry and verify booking records before retrying.");
+
+                return;
             }
-
-            Editor.Visibility = Visibility.Collapsed;
-
-            MessageBox.Show(
-                "Booking saved successfully!\n\n" +
-                "Booking ID: " + bookingId,
-                "Booking Saved",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-
-            LoadBookings();
-            
 
 
         }
@@ -987,15 +1002,34 @@ namespace DSMS.Views
                 Warn(ex.Message);
                 return;
             }
-            catch (Exception ex)
+
+            catch (InvalidOperationException ex)
             {
+                RequireBookingRefresh();
+
                 LogBookingOptionsError(
                     "Reschedule booking", ex);
 
-                Warn("Unable to confirm the schedule was updated. " +
-                     "Refresh the booking list before retrying.");
+                Warn(ex.Message +
+                    "\n\nRefresh / Retry and verify booking records before retrying.");
+
                 return;
             }
+            catch (Exception ex)
+            {
+                RequireBookingRefresh();
+
+                LogBookingOptionsError(
+                    "Reschedule booking", ex);
+
+                Warn(
+                    "Unable to confirm the schedule was updated. " +
+                    "Refresh / Retry and verify booking records before retrying.");
+
+                return;
+            }
+
+
             finally
             {
                 btnConfirmReschedule.IsEnabled = true;
