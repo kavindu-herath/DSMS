@@ -173,6 +173,10 @@
                 <Button x:Name="btnViewDetails" Content="View Details" Style="{StaticResource ActionButton}" IsEnabled="False"/>
                 <Button x:Name="btnReschedule" Content="Reschedule" Style="{StaticResource ActionButton}" IsEnabled="False"/>
                 <Button x:Name="btnExamResult" Content="Record Result" Style="{StaticResource ActionButton}" IsEnabled="False"/>
+                <Button x:Name="btnReExam"
+        Content="Re-examination"
+        Style="{StaticResource ActionButton}"
+        IsEnabled="False"/>
                 <Button x:Name="btnCancelExam" Content="Cancel Exam" Style="{StaticResource ActionButton}" IsEnabled="False"/>
             </WrapPanel>
             <!-- Information Message -->

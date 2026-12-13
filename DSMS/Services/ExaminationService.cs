@@ -69,6 +69,18 @@ namespace DSMS.Services
             }
         }
 
+        // Exam dates/times represent Sri Lanka local wall-clock time (UTC+05:30).
+        // Use MySQL's UTC clock rather than the workstation or session time zone.
+        private static DateTime ReadDatabaseTime(MySqlConnection connection, MySqlTransaction tx)
+        {
+            using (var command = new MySqlCommand(
+                "SELECT DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 330 MINUTE)", connection, tx))
+            {
+                return DateTime.SpecifyKind(Convert.ToDateTime(command.ExecuteScalar()),
+                    DateTimeKind.Unspecified);
+            }
+        }
+
         private static void EnsureAccount(MySqlConnection connection, User user)
         {
             using (var command = CreateCommand("SELECT " + AccountCondition, connection, user))
@@ -95,12 +107,21 @@ namespace DSMS.Services
         // Used for permission revalidation before displaying cached exam data.
         public HashSet<int> GetAccessibleEnrollmentIds()
         {
+            DateTime serverNow;
+            return GetAccessibleEnrollmentIds(out serverNow);
+        }
+
+        public HashSet<int> GetAccessibleEnrollmentIds(out DateTime serverNow)
+        {
             User user = RequireSession(false);
             using (var connection = db.GetConnection())
             {
                 connection.Open();
                 EnsureAccount(connection, user);
-                return ReadAccessibleEnrollmentIds(connection, user);
+                HashSet<int> ids = ReadAccessibleEnrollmentIds(connection, user);
+                serverNow = ReadDatabaseTime(connection, null);
+                EnsureAccount(connection, user);
+                return ids;
             }
         }
 
@@ -282,7 +303,7 @@ namespace DSMS.Services
         // One SELECT keeps lesson counts and examination flags in the same
         // statement snapshot, without multiplying booking and exam rows.
         private static EligibilityResult ReadEligibility(MySqlConnection connection,
-            User user, int enrollmentId, MySqlTransaction transaction = null)
+            User user, int enrollmentId, MySqlTransaction transaction = null, int excludedExaminationId = 0)
         {
             string sql = @"
                 SELECT e.enrollment_id, e.student_id, s.full_name AS student_name,
@@ -302,10 +323,12 @@ namespace DSMS.Services
                           AND x.exam_type = 'Practical' AND x.status = 'Passed') AS practical_passed,
                        EXISTS (SELECT 1 FROM examinations x
                         WHERE x.enrollment_id = e.enrollment_id
-                          AND x.exam_type = 'Theory' AND x.status = 'Scheduled') AS theory_scheduled,
+                          AND x.exam_type = 'Theory' AND x.status = 'Scheduled'
+                          AND x.examination_id <> @excludedExaminationId) AS theory_scheduled,
                        EXISTS (SELECT 1 FROM examinations x
                         WHERE x.enrollment_id = e.enrollment_id
-                          AND x.exam_type = 'Practical' AND x.status = 'Scheduled') AS practical_scheduled
+                          AND x.exam_type = 'Practical' AND x.status = 'Scheduled'
+                          AND x.examination_id <> @excludedExaminationId) AS practical_scheduled
                 FROM enrollments e
                 INNER JOIN students s ON s.student_id = e.student_id
                 INNER JOIN packages p ON p.package_id = e.package_id
@@ -315,6 +338,7 @@ namespace DSMS.Services
             {
                 if (transaction != null) command.Transaction = transaction;
                 command.Parameters.AddWithValue("@enrollmentId", enrollmentId);
+                command.Parameters.AddWithValue("@excludedExaminationId", excludedExaminationId);
                 using (var reader = command.ExecuteReader())
                 {
                     if (!reader.Read())
@@ -349,6 +373,28 @@ namespace DSMS.Services
         public int ScheduleExamination(int enrollmentId, string examType,
             DateTime examDate, TimeSpan examTime, string remarks)
         {
+            return ScheduleExaminationCore(enrollmentId, examType, examDate, examTime, remarks, null);
+        }
+
+        public int ScheduleReExamination(Examination expected, DateTime examDate, TimeSpan examTime)
+        {
+            RequireSession(true);
+            if (expected == null || expected.ExaminationId <= 0 || expected.StudentId <= 0 ||
+                expected.EnrollmentId <= 0 || expected.AttemptNumber <= 0 ||
+                !IsRetryStatus(expected.Status))
+                throw new ExaminationValidationException("Select a failed, absent or cancelled attempt.");
+            return ScheduleExaminationCore(expected.EnrollmentId, expected.ExamType,
+                examDate, examTime, null, expected);
+        }
+
+        public static bool IsRetryStatus(string status)
+        {
+            return status == "Failed" || status == "Absent" || status == "Cancelled";
+        }
+
+        private int ScheduleExaminationCore(int enrollmentId, string examType,
+            DateTime examDate, TimeSpan examTime, string remarks, Examination expectedRetry)
+        {
             User user = RequireSession(true);
             if (enrollmentId <= 0 || (examType != "Theory" && examType != "Practical"))
                 throw new ExaminationValidationException("Select a valid enrollment and exam type.");
@@ -357,8 +403,7 @@ namespace DSMS.Services
                 throw new ExaminationValidationException("Remarks cannot exceed 500 characters.");
             examDate = examDate.Date;
             if (examDate.Year < 1000 || examTime < TimeSpan.Zero ||
-                examTime >= TimeSpan.FromDays(1) || examTime.Ticks % TimeSpan.TicksPerMinute != 0 ||
-                examDate.Add(examTime) <= DateTime.Now)
+                examTime >= TimeSpan.FromDays(1) || examTime.Ticks % TimeSpan.TicksPerMinute != 0)
                 throw new ExaminationValidationException("Select a valid future examination date and time.");
 
             using (var connection = db.GetConnection())
@@ -411,6 +456,32 @@ namespace DSMS.Services
                             }
                         }
 
+                        // A retry must refer to the latest failed/absent/cancelled attempt.
+                        // Parent locks serialize new attempts with scheduling and finalization.
+                        if (expectedRetry != null)
+                        {
+                            if (studentId != expectedRetry.StudentId)
+                                throw new ExaminationValidationException("Enrollment has changed. Refresh the list.");
+                            using (var command = new MySqlCommand(@"
+                                SELECT examination_id, attempt_number, status, exam_date, exam_time
+                                FROM examinations WHERE enrollment_id = @id AND exam_type = @type
+                                ORDER BY attempt_number DESC LIMIT 1 FOR UPDATE", connection, tx))
+                            {
+                                command.Parameters.AddWithValue("@id", enrollmentId);
+                                command.Parameters.AddWithValue("@type", examType);
+                                using (var reader = command.ExecuteReader())
+                                {
+                                    if (!reader.Read() || reader.GetInt32("examination_id") != expectedRetry.ExaminationId ||
+                                        reader.GetInt32("attempt_number") != expectedRetry.AttemptNumber ||
+                                        reader.GetString("status") != expectedRetry.Status ||
+                                        !IsRetryStatus(reader.GetString("status")) ||
+                                        reader.GetDateTime("exam_date").Date != expectedRetry.ExamDate.Date ||
+                                        (TimeSpan)reader["exam_time"] != expectedRetry.ExamTime)
+                                        throw new ExaminationValidationException("The latest attempt has changed. Refresh the list.");
+                                }
+                            }
+                        }
+
                         // Recalculate eligibility inside this same transaction.
                         EligibilityResult eligibility = ReadEligibility(connection, user, enrollmentId, tx);
                         string error = examType == "Theory" ? eligibility.TheoryError : eligibility.PracticalError;
@@ -441,7 +512,7 @@ namespace DSMS.Services
                             command.Parameters.AddWithValue("@type", examType);
                             attempt = checked(Convert.ToInt32(command.ExecuteScalar()) + 1);
                         }
-                        if (examDate.Add(examTime) <= DateTime.Now)
+                        if (examDate.Add(examTime) <= ReadDatabaseTime(connection, tx))
                             throw new ExaminationValidationException("The selected exam time has passed.");
                         VerifySession(user);
                         int id;
@@ -463,6 +534,277 @@ namespace DSMS.Services
                         VerifySession(user);
                         tx.Commit();
                         return id;
+                    }
+                    catch
+                    {
+                        try { tx.Rollback(); } catch { }
+                        throw;
+                    }
+                }
+            }
+        }
+
+        // Move an upcoming scheduled attempt without creating a new attempt or changing results.
+        public void RescheduleExamination(Examination expected, DateTime examDate, TimeSpan examTime)
+        {
+            User user = RequireSession(true);
+            if (expected == null || expected.ExaminationId <= 0 || expected.EnrollmentId <= 0 ||
+                expected.StudentId <= 0 || expected.Status != "Scheduled" ||
+                (expected.ExamType != "Theory" && expected.ExamType != "Practical"))
+                throw new ExaminationValidationException("Select a scheduled examination.");
+            examDate = examDate.Date;
+            if (examDate.Year < 1000 || examTime < TimeSpan.Zero ||
+                examTime >= TimeSpan.FromDays(1) || examTime.Ticks % TimeSpan.TicksPerMinute != 0)
+                throw new ExaminationValidationException("Select a valid future examination date and time.");
+            if (expected.ExamDate.Date == examDate && expected.ExamTime == examTime)
+                throw new ExaminationValidationException("Select a different date or time.");
+            int enrollmentId = expected.EnrollmentId;
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+                using (var tx = connection.BeginTransaction(IsolationLevel.ReadCommitted))
+                {
+                    try
+                    {
+                        // Lock account, student, then enrollment (shared payment/booking order).
+                        using (var command = CreateCommand(@"
+                            SELECT user_id FROM users WHERE user_id = @userId
+                            AND role = @role AND role IN ('Admin','Receptionist')
+                            AND status = 'Active' FOR UPDATE", connection, user))
+                        {
+                            command.Transaction = tx;
+                            if (command.ExecuteScalar() == null)
+                                throw new UnauthorizedAccessException("Account access is unavailable.");
+                        }
+
+                        int studentId;
+                        using (var command = new MySqlCommand(
+                            "SELECT student_id FROM enrollments WHERE enrollment_id = @id", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@id", enrollmentId);
+                            object value = command.ExecuteScalar();
+                            if (value == null || value == DBNull.Value)
+                                throw new ExaminationValidationException("Enrollment is unavailable.");
+                            studentId = Convert.ToInt32(value);
+                            if (studentId != expected.StudentId)
+                                throw new ExaminationValidationException("Enrollment has changed. Refresh the list.");
+                        }
+                        using (var command = new MySqlCommand(
+                            "SELECT status FROM students WHERE student_id = @id FOR UPDATE", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@id", studentId);
+                            if (Convert.ToString(command.ExecuteScalar()) != "Active")
+                                throw new ExaminationValidationException("Student is not active.");
+                        }
+                        using (var command = new MySqlCommand(@"
+                            SELECT student_id, enrollment_date, status FROM enrollments
+                            WHERE enrollment_id = @id FOR UPDATE", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@id", enrollmentId);
+                            using (var reader = command.ExecuteReader())
+                            {
+                                if (!reader.Read() || reader.GetInt32("student_id") != studentId ||
+                                    reader.GetString("status") != "Active")
+                                    throw new ExaminationValidationException("Enrollment is no longer active.");
+                                if (examDate < reader.GetDateTime("enrollment_date").Date)
+                                    throw new ExaminationValidationException("Exam date cannot precede enrollment.");
+                            }
+                        }
+
+                        // Lock and compare the selected exam after its parent records are locked.
+                        using (var command = new MySqlCommand(@"
+                            SELECT enrollment_id, exam_type, exam_date, exam_time, attempt_number, status
+                            FROM examinations WHERE examination_id = @examId FOR UPDATE", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@examId", expected.ExaminationId);
+                            using (var reader = command.ExecuteReader())
+                            {
+                                if (!reader.Read() || reader.GetInt32("enrollment_id") != enrollmentId ||
+                                    reader.GetString("exam_type") != expected.ExamType ||
+                                    reader.GetInt32("attempt_number") != expected.AttemptNumber ||
+                                    reader.GetString("status") != "Scheduled" ||
+                                    reader.GetDateTime("exam_date").Date != expected.ExamDate.Date ||
+                                    (TimeSpan)reader["exam_time"] != expected.ExamTime)
+                                    throw new ExaminationValidationException("Examination has changed. Refresh the list.");
+                            }
+                        }
+                        if (expected.ExamDate.Date.Add(expected.ExamTime) <= ReadDatabaseTime(connection, tx))
+                            throw new ExaminationValidationException("Only upcoming examinations can be rescheduled.");
+
+                        // Revalidate eligibility, excluding only the selected scheduled attempt.
+                        EligibilityResult eligibility = ReadEligibility(connection, user, enrollmentId, tx,
+                            expected.ExaminationId);
+                        string error = expected.ExamType == "Theory" ? eligibility.TheoryError : eligibility.PracticalError;
+                        if (error != null) throw new ExaminationValidationException(error);
+
+                        // Exact start-time conflicts only; the current schema has no duration.
+                        using (var command = new MySqlCommand(@"
+                            SELECT COUNT(*) FROM examinations x
+                            INNER JOIN enrollments e ON e.enrollment_id = x.enrollment_id
+                            WHERE e.student_id = @studentId AND x.status = 'Scheduled'
+                            AND x.exam_date = @date AND x.exam_time = @time
+                            AND x.examination_id <> @examId", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@studentId", studentId);
+                            command.Parameters.AddWithValue("@date", examDate);
+                            command.Parameters.AddWithValue("@time", examTime);
+                            command.Parameters.AddWithValue("@examId", expected.ExaminationId);
+                            if (Convert.ToInt64(command.ExecuteScalar()) > 0)
+                                throw new ExaminationValidationException("This student already has an exam at that time.");
+                        }
+                        DateTime databaseNow = ReadDatabaseTime(connection, tx);
+                        if (examDate.Add(examTime) <= databaseNow ||
+                            expected.ExamDate.Date.Add(expected.ExamTime) <= databaseNow)
+                            throw new ExaminationValidationException("The selected or original examination time has passed.");
+                        VerifySession(user);
+                        using (var command = new MySqlCommand(@"
+                            UPDATE examinations SET exam_date = @date, exam_time = @time
+                            WHERE examination_id = @examId AND enrollment_id = @id
+                            AND status = 'Scheduled' AND exam_date = @oldDate AND exam_time = @oldTime", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@date", examDate);
+                            command.Parameters.AddWithValue("@time", examTime);
+                            command.Parameters.AddWithValue("@examId", expected.ExaminationId);
+                            command.Parameters.AddWithValue("@id", enrollmentId);
+                            command.Parameters.AddWithValue("@oldDate", expected.ExamDate.Date);
+                            command.Parameters.AddWithValue("@oldTime", expected.ExamTime);
+                            if (command.ExecuteNonQuery() != 1)
+                                throw new ExaminationValidationException("Examination has changed. Refresh the list.");
+                        }
+                        VerifySession(user);
+                        tx.Commit();
+                    }
+                    catch
+                    {
+                        try { tx.Rollback(); } catch { }
+                        throw;
+                    }
+                }
+            }
+        }
+
+        // Finalize a scheduled attempt without changing its original date or attempt number.
+        public void RecordExaminationResult(Examination expected, string result, string note)
+        {
+            RequireSession(true);
+            if (result != "Passed" && result != "Failed" && result != "Absent")
+                throw new ExaminationValidationException("Select Passed, Failed or Absent.");
+            FinalizeExamination(expected, result, note);
+        }
+
+        public void CancelExamination(Examination expected, string note)
+        {
+            FinalizeExamination(expected, "Cancelled", note);
+        }
+
+        // Cancel only upcoming attempts; overdue attempts require a confirmed outcome.
+        // Cancellation is historical, not a deletion, and leaves result_recorded_at NULL.
+        private void FinalizeExamination(Examination expected, string result, string note)
+        {
+            User user = RequireSession(true);
+            bool cancellation = result == "Cancelled";
+            if (expected == null || expected.ExaminationId <= 0 || expected.EnrollmentId <= 0 ||
+                expected.StudentId <= 0 || expected.Status != "Scheduled" ||
+                (expected.ExamType != "Theory" && expected.ExamType != "Practical"))
+                throw new ExaminationValidationException("Select a scheduled examination.");
+            note = (note ?? string.Empty).Trim();
+            if (note.Length > 500)
+                throw new ExaminationValidationException("Note cannot exceed 500 characters.");
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+                using (var tx = connection.BeginTransaction(IsolationLevel.ReadCommitted))
+                {
+                    try
+                    {
+                        // Preserve the lock order shared with scheduling, payments and bookings.
+                        using (var command = CreateCommand(@"
+                            SELECT user_id FROM users WHERE user_id = @userId
+                            AND role = @role AND role IN ('Admin','Receptionist')
+                            AND status = 'Active' FOR UPDATE", connection, user))
+                        {
+                            command.Transaction = tx;
+                            if (command.ExecuteScalar() == null)
+                                throw new UnauthorizedAccessException("Account access is unavailable.");
+                        }
+                        using (var command = new MySqlCommand(@"
+                            SELECT student_id FROM students WHERE student_id = @studentId FOR UPDATE", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@studentId", expected.StudentId);
+                            if (command.ExecuteScalar() == null)
+                                throw new ExaminationValidationException("Student is unavailable.");
+                        }
+                        using (var command = new MySqlCommand(@"
+                            SELECT student_id FROM enrollments WHERE enrollment_id = @id FOR UPDATE", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@id", expected.EnrollmentId);
+                            object studentId = command.ExecuteScalar();
+                            if (studentId == null || studentId == DBNull.Value ||
+                                Convert.ToInt32(studentId) != expected.StudentId)
+                                throw new ExaminationValidationException("Enrollment has changed. Refresh the list.");
+                        }
+
+                        // An outcome is historical: do not re-run current lesson quotas or active status.
+                        // Reject stale selections, including a concurrently moved or finalized examination.
+                        string originalRemarks;
+                        using (var command = new MySqlCommand(@"
+                            SELECT enrollment_id, exam_type, exam_date, exam_time, attempt_number,
+                                   status, remarks, result_recorded_at
+                            FROM examinations WHERE examination_id = @examId FOR UPDATE", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@examId", expected.ExaminationId);
+                            using (var reader = command.ExecuteReader())
+                            {
+                                if (!reader.Read() || reader.GetInt32("enrollment_id") != expected.EnrollmentId ||
+                                    reader.GetString("exam_type") != expected.ExamType ||
+                                    reader.GetInt32("attempt_number") != expected.AttemptNumber ||
+                                    reader.GetString("status") != "Scheduled" ||
+                                    reader["result_recorded_at"] != DBNull.Value ||
+                                    reader.GetDateTime("exam_date").Date != expected.ExamDate.Date ||
+                                    (TimeSpan)reader["exam_time"] != expected.ExamTime)
+                                    throw new ExaminationValidationException("Examination has changed. Refresh the list.");
+                                originalRemarks = reader["remarks"] == DBNull.Value
+                                    ? null : reader.GetString("remarks");
+                                if (!string.Equals(originalRemarks ?? string.Empty,
+                                    expected.Remarks ?? string.Empty, StringComparison.Ordinal))
+                                    throw new ExaminationValidationException("Examination remarks have changed. Refresh the list.");
+                            }
+                        }
+                        string remarks = originalRemarks;
+                        if (note.Length > 0)
+                        {
+                            string addition = cancellation ? "Cancellation: " + note : note;
+                            remarks = string.IsNullOrEmpty(originalRemarks) ? addition : originalRemarks + " | " + addition;
+                        }
+                        if (remarks != null && remarks.Length > 500)
+                            throw new ExaminationValidationException("Existing remarks and note must fit within 500 characters.");
+                        DateTime recordedAt = ReadDatabaseTime(connection, tx);
+                        DateTime startsAt = expected.ExamDate.Date.Add(expected.ExamTime);
+                        if (cancellation && startsAt <= recordedAt)
+                            throw new ExaminationValidationException("Only upcoming examinations can be cancelled. Record a confirmed result instead.");
+                        if (!cancellation && startsAt > recordedAt)
+                            throw new ExaminationValidationException("The scheduled examination time has not arrived.");
+                        VerifySession(user);
+                        using (var command = new MySqlCommand(@"
+                            UPDATE examinations
+                            SET status = @result, result_recorded_at = @recordedAt, remarks = @remarks
+                            WHERE examination_id = @examId AND enrollment_id = @id
+                            AND status = 'Scheduled' AND result_recorded_at IS NULL
+                            AND exam_date = @oldDate AND exam_time = @oldTime", connection, tx))
+                        {
+                            command.Parameters.AddWithValue("@result", result);
+                            command.Parameters.AddWithValue("@recordedAt", cancellation ? (object)DBNull.Value : recordedAt);
+                            command.Parameters.AddWithValue("@remarks", remarks == null ? (object)DBNull.Value : remarks);
+                            command.Parameters.AddWithValue("@examId", expected.ExaminationId);
+                            command.Parameters.AddWithValue("@id", expected.EnrollmentId);
+                            command.Parameters.AddWithValue("@oldDate", expected.ExamDate.Date);
+                            command.Parameters.AddWithValue("@oldTime", expected.ExamTime);
+                            if (command.ExecuteNonQuery() != 1)
+                                throw new ExaminationValidationException("Examination has changed. Refresh the list.");
+                        }
+                        VerifySession(user);
+                        tx.Commit();
                     }
                     catch
                     {
