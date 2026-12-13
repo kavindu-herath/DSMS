@@ -19,7 +19,9 @@ namespace DSMS.Views
         private readonly InstructorService instructorService = new InstructorService();
         private readonly VehicleService vehicleService = new VehicleService();
 
-       
+        private readonly BookingService bookingService = new BookingService();
+
+
         private static readonly TimeSpan SchoolOpeningTime = TimeSpan.FromHours(8);
         private static readonly TimeSpan SchoolClosingTime = TimeSpan.FromHours(17);
         private static readonly TimeSpan LessonDuration = TimeSpan.FromHours(1);
@@ -59,7 +61,7 @@ namespace DSMS.Views
             cmbTypeFilter.SelectedIndex = 0;
             cmbStatusFilter.ItemsSource = new[] { "All statuses", "Scheduled", "Completed", "Cancelled", "Absent" };
             cmbStatusFilter.SelectedIndex = 0;
-            cmbEnrollment.ItemsSource = new[] { "Demo Enrollment A - Student A", "Demo Enrollment B - Student B", "Demo Enrollment C - Student C" };
+            cmbEnrollment.ItemsSource = null;
             cmbLessonType.ItemsSource = new[] { "Theory", "Practical" };
             cmbTime.ItemsSource = null;
             cmbTime.IsEnabled = false;
@@ -138,6 +140,51 @@ namespace DSMS.Views
             }
         }
 
+        private bool LoadEnrollments()
+        {
+            if (!CanManageBookings())
+            {
+                return false;
+            }
+
+            cmbEnrollment.ItemsSource = null;
+            cmbEnrollment.SelectedIndex = -1;
+
+            try
+            {
+                var enrollments =
+                    bookingService.GetActiveEnrollments();
+
+                cmbEnrollment.SelectedValuePath =
+                    "EnrollmentId";
+
+                cmbEnrollment.ItemsSource = enrollments;
+
+                if (enrollments.Count == 0)
+                {
+                    Warn("No active enrollments are available.");
+                    return false;
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogBookingOptionsError(
+                    "Load enrollments", ex);
+
+                cmbEnrollment.ItemsSource = null;
+
+                MessageBox.Show(
+                    "Unable to load active enrollments.",
+                    "Database Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                return false;
+            }
+        }
+
         private void ClearVehicleOptions()
         {
             cmbVehicle.SelectedIndex = -1;
@@ -174,6 +221,7 @@ namespace DSMS.Views
             if (!initialized || !CanManageBookings()) return;
             Editor.Visibility = Visibility.Collapsed;
             ClearVehicleOptions();
+            if (!LoadEnrollments()) return;
             if (!LoadInstructors()) return;
 
             cmbEnrollment.SelectedIndex = -1;
@@ -287,10 +335,16 @@ namespace DSMS.Views
         {
             if (!initialized || !CanManageBookings()) return;
             string type = cmbLessonType.SelectedItem as string;
+            Enrollment enrollment = cmbEnrollment.SelectedItem as Enrollment;
             PreviewSlot slot = cmbTime.SelectedItem as PreviewSlot;
             Instructor instructor = cmbInstructor.SelectedItem as Instructor;
             Vehicle vehicle = cmbVehicle.SelectedItem as Vehicle;
-            if (cmbEnrollment.SelectedItem == null || instructor == null || !dpBookingDate.SelectedDate.HasValue || slot == null || (type != "Theory" && type != "Practical"))
+            if (enrollment.Status != "Active")
+            {
+                Warn("Select an active enrollment.");
+                return;
+            }
+            if (enrollment == null || instructor == null || !dpBookingDate.SelectedDate.HasValue || slot == null || (type != "Theory" && type != "Practical"))
             {
                 Warn("Complete all required booking details.");
                 return;
@@ -319,7 +373,20 @@ namespace DSMS.Views
             string vehicleDetails = type == "Practical" ? vehicle.RegistrationNumber + " - " + vehicle.Transmission : "Not required";
             MessageBox.Show(
                 "Preview only - No booking was saved.\n\n" +
-                "Enrollment: " + cmbEnrollment.SelectedItem + "\n" +
+                "Enrollment ID: " +
+enrollment.EnrollmentId + "\n" +
+
+"Student: " +
+enrollment.StudentName + "\n" +
+
+"Package: " +
+enrollment.PackageName + "\n" +
+
+"Vehicle Category: " +
+enrollment.VehicleCategory + "\n" +
+
+"Transmission: " +
+enrollment.Transmission + "\n" +
                 "Lesson Type: " + type + "\n" +
                 "Instructor: " + instructor.FullName + "\n" +
                 "Date: " + start.ToString("dd MMM yyyy") + "\n" +

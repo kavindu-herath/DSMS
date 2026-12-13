@@ -127,7 +127,7 @@
                 </Border>
             </UniformGrid>
             <Border Background="#FFF9E1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
-                <TextBlock Text="Preview only. Instructors and vehicles are loaded from the database. Enrollment and booking records are sample data. No bookings are saved." Foreground="#775B12" FontSize="11" TextWrapping="Wrap"/>
+                <TextBlock Text="Preview only. Enrollments, instructors and vehicles are loaded from the database. Booking records are sample data. No bookings are saved." Foreground="#775B12" FontSize="11" TextWrapping="Wrap"/>
             </Border>
             <Border BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="13">
                 <StackPanel>
@@ -204,9 +204,29 @@
             <Border x:Name="Editor" Visibility="Collapsed" BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="15" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Text="New Booking — Preview" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                    <TextBlock Text="Choose a sample enrollment and select an instructor, lesson type and time. Preview only; no reservation is created." Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                    <TextBlock Text="Student enrollment (sample)" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="cmbEnrollment"/>
+                    <TextBlock Text="Choose an active enrollment and select an instructor, lesson type and time. Preview only; no reservation is created." Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Text="Student enrollment" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="cmbEnrollment">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+
+                                    <TextBlock Text="{Binding StudentName}"/>
+
+                                    <TextBlock Text=" - "/>
+
+                                    <TextBlock Text="{Binding PackageName}"/>
+
+                                    <TextBlock Text=" (ID: "/>
+
+                                    <TextBlock Text="{Binding EnrollmentId}"/>
+
+                                    <TextBlock Text=")"/>
+
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
