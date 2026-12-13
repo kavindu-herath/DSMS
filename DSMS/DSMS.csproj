@@ -113,6 +113,7 @@
     <Compile Include="Models\Enrollment.cs" />
     <Compile Include="Models\UserAccount.cs" />
     <Compile Include="Models\Vehicle.cs" />
+    <Compile Include="Services\BookingService.cs" />
     <Compile Include="Services\DashboardService.cs" />
     <Compile Include="Services\InstructorService.cs" />
     <Compile Include="Services\StudentService.cs" />
@@ -132,16 +133,13 @@
     <Compile Include="Views\MyProfileView.xaml.cs">
       <DependentUpon>MyProfileView.xaml</DependentUpon>
     </Compile>
-
-
-	  <Compile Include="Views\MyScheduleView.xaml.cs">
-		  <DependentUpon>MyScheduleView.xaml</DependentUpon>
-	  </Compile>
-	  <Compile Include="Views\MyStudentsView.xaml.cs">
-		  <DependentUpon>MyStudentsView.xaml</DependentUpon>
-	  </Compile>
-
-	  <Compile Include="Views\MyVehiclesView.xaml.cs">
+    <Compile Include="Views\MyScheduleView.xaml.cs">
+      <DependentUpon>MyScheduleView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\MyStudentsView.xaml.cs">
+      <DependentUpon>MyStudentsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\MyVehiclesView.xaml.cs">
       <DependentUpon>MyVehiclesView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\PackagesView.xaml.cs">
@@ -196,8 +194,6 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-
-    
     <Page Include="Views\MyScheduleView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -206,7 +202,6 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-
     <Page Include="Views\MyVehiclesView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -215,7 +210,7 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-      <Page Include="Views\PackagesView.xaml">
+    <Page Include="Views\PackagesView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
