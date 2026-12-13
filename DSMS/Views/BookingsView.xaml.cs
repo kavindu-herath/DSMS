@@ -89,6 +89,19 @@ namespace DSMS.Views
             dpBookingDate.DisplayDateStart = today;
 
             initialized = true;
+            btnRefresh.IsEnabled = true;
+
+            LoadBookings();
+        }
+
+        private void Refresh_Click( object sender, RoutedEventArgs e)
+        {
+            if (!initialized || !CanManageBookings())
+            {
+                return;
+            }
+
+            Editor.Visibility = Visibility.Collapsed;
 
             LoadBookings();
         }
@@ -101,6 +114,9 @@ namespace DSMS.Views
             }
 
             bookingDataLoaded = false;
+
+            btnNew.IsEnabled = false;
+            Editor.Visibility = Visibility.Collapsed;
 
             bookings.Clear();
 
@@ -154,8 +170,7 @@ namespace DSMS.Views
                 txtCompleted.Text = "—";
                 txtOther.Text = "—";
 
-                txtResults.Text =
-                    "Unable to load booking records.";
+                txtResults.Text = "Unable to load booking records. Use Refresh / Retry.";
 
                 MessageBox.Show(
                     "Unable to load bookings. " +
@@ -447,6 +462,17 @@ namespace DSMS.Views
             Instructor instructor = cmbInstructor.SelectedItem as Instructor;
             if (instructor == null || instructor.Status != "Active" || !dpBookingDate.SelectedDate.HasValue) return;
             DateTime date = dpBookingDate.SelectedDate.Value.Date;
+            Enrollment enrollment = cmbEnrollment.SelectedItem as Enrollment;
+
+            if (enrollment != null &&
+                date < enrollment.EnrollmentDate.Date)
+            {
+                txtSlotNotice.Text =
+                    "The lesson date cannot be before " +
+                    "the enrollment date.";
+
+                return;
+            }
             DateTime now = DateTime.Now;
             List<PreviewSlot> slots = new List<PreviewSlot>();
             for (TimeSpan start = SchoolOpeningTime; start.Add(LessonDuration) <= SchoolClosingTime; start = start.Add(LessonDuration))
@@ -480,6 +506,16 @@ namespace DSMS.Views
             }
 
             if (enrollment.Status != "Active")
+
+                if (dpBookingDate.SelectedDate.Value.Date < enrollment.EnrollmentDate.Date)
+                {
+                    Warn(
+                        "The lesson date cannot be before " +
+                        "the enrollment date.");
+
+                    return;
+                }
+
             {
                 Warn("Select an active enrollment.");
                 return;
