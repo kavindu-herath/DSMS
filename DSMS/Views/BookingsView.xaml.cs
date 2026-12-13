@@ -108,11 +108,6 @@ namespace DSMS.Views
 
         private void LoadBookings()
         {
-            if (!CanManageBookings())
-            {
-                return;
-            }
-
             bookingDataLoaded = false;
 
             btnNew.IsEnabled = false;
@@ -121,8 +116,6 @@ namespace DSMS.Views
             bookings.Clear();
 
             dgBookings.ItemsSource = null;
-
-            btnNew.IsEnabled = false;
 
             try
             {
@@ -154,12 +147,16 @@ namespace DSMS.Views
 
                 ApplyFilters();
             }
+
             catch (Exception ex)
             {
                 LogBookingOptionsError(
                     "Load bookings", ex);
 
                 bookingDataLoaded = false;
+
+                btnNew.IsEnabled = false;
+                Editor.Visibility = Visibility.Collapsed;
 
                 bookings.Clear();
 
@@ -174,7 +171,7 @@ namespace DSMS.Views
 
                 MessageBox.Show(
                     "Unable to load bookings. " +
-                    "Check the database connection.",
+                    "Check the database connection and select Refresh / Retry.",
                     "Database Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
@@ -506,18 +503,18 @@ namespace DSMS.Views
             }
 
             if (enrollment.Status != "Active")
-
-                if (dpBookingDate.SelectedDate.Value.Date < enrollment.EnrollmentDate.Date)
-                {
-                    Warn(
-                        "The lesson date cannot be before " +
-                        "the enrollment date.");
-
-                    return;
-                }
-
             {
                 Warn("Select an active enrollment.");
+                return;
+            }
+
+            if (dpBookingDate.SelectedDate.Value.Date <
+                enrollment.EnrollmentDate.Date)
+            {
+                Warn(
+                    "The lesson date cannot be before " +
+                    "the enrollment date.");
+
                 return;
             }
 
@@ -579,18 +576,6 @@ enrollment.Transmission + "\n" +
             MessageBox.Show(message, "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
-        public class PreviewBooking
-        {
-            public int Id { get; set; }
-            public string Student { get; set; }
-            public string Instructor { get; set; }
-            public string LessonType { get; set; }
-            public DateTime Date { get; set; }
-            public string DateLabel { get { return Date.ToString("dd MMM yyyy"); } }
-            public string TimeLabel { get; set; }
-            public string Vehicle { get; set; }
-            public string Status { get; set; }
-        }
 
         public class PreviewSlot
         {
