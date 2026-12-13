@@ -194,6 +194,144 @@ namespace DSMS.Services
             }
         }
 
+        public bool HasInstructorConflict(
+    int instructorId,
+    DateTime bookingDate,
+    TimeSpan startTime,
+    TimeSpan endTime)
+        {
+            EnsurePermission();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                const string sql = @"
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE instructor_id = @instructorId
+                AND booking_date = @bookingDate
+                AND status IN ('Scheduled', 'Completed')
+                AND start_time < @endTime
+                AND end_time > @startTime";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@instructorId", instructorId);
+
+                    command.Parameters.Add(
+                        "@bookingDate",
+                        MySqlDbType.Date).Value = bookingDate.Date;
+
+                    command.Parameters.Add(
+                        "@startTime",
+                        MySqlDbType.Time).Value = startTime;
+
+                    command.Parameters.Add(
+                        "@endTime",
+                        MySqlDbType.Time).Value = endTime;
+
+                    return Convert.ToInt64(
+                        command.ExecuteScalar()) > 0;
+                }
+            }
+        }
+
+
+        public bool HasVehicleConflict(
+    int vehicleId,
+    DateTime bookingDate,
+    TimeSpan startTime,
+    TimeSpan endTime)
+        {
+            EnsurePermission();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                const string sql = @"
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE vehicle_id = @vehicleId
+                AND booking_date = @bookingDate
+                AND status IN ('Scheduled', 'Completed')
+                AND start_time < @endTime
+                AND end_time > @startTime";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@vehicleId", vehicleId);
+
+                    command.Parameters.Add(
+                        "@bookingDate",
+                        MySqlDbType.Date).Value = bookingDate.Date;
+
+                    command.Parameters.Add(
+                        "@startTime",
+                        MySqlDbType.Time).Value = startTime;
+
+                    command.Parameters.Add(
+                        "@endTime",
+                        MySqlDbType.Time).Value = endTime;
+
+                    return Convert.ToInt64(
+                        command.ExecuteScalar()) > 0;
+                }
+            }
+        }
+
+        public bool HasStudentConflict(
+    int studentId,
+    DateTime bookingDate,
+    TimeSpan startTime,
+    TimeSpan endTime)
+        {
+            EnsurePermission();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                const string sql = @"
+            SELECT COUNT(*)
+            FROM bookings b
+            INNER JOIN enrollments e
+                ON b.enrollment_id = e.enrollment_id
+            WHERE e.student_id = @studentId
+                AND b.booking_date = @bookingDate
+                AND b.status IN ('Scheduled', 'Completed')
+                AND b.start_time < @endTime
+                AND b.end_time > @startTime";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@studentId", studentId);
+
+                    command.Parameters.Add(
+                        "@bookingDate",
+                        MySqlDbType.Date).Value = bookingDate.Date;
+
+                    command.Parameters.Add(
+                        "@startTime",
+                        MySqlDbType.Time).Value = startTime;
+
+                    command.Parameters.Add(
+                        "@endTime",
+                        MySqlDbType.Time).Value = endTime;
+
+                    return Convert.ToInt64(
+                        command.ExecuteScalar()) > 0;
+                }
+            }
+        }
+
 
         public List<Booking> GetAllBookings()
         {
@@ -312,6 +450,9 @@ namespace DSMS.Services
 
             return bookings;
         }
+
+
+
     }
     
 }

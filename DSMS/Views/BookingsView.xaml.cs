@@ -616,6 +616,99 @@ namespace DSMS.Views
                 return;
             }
 
+            try
+            {
+                bool instructorConflict =
+                    bookingService.HasInstructorConflict(
+                        instructor.InstructorId,
+                        start.Date,
+                        start.TimeOfDay,
+                        start.Add(LessonDuration).TimeOfDay);
+
+                if (instructorConflict)
+                {
+                    Warn(
+                        "The selected instructor already has " +
+                        "a booking during this time slot.");
+
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogBookingOptionsError(
+                    "Check instructor booking conflict", ex);
+
+                Warn(
+                    "Unable to verify instructor availability. " +
+                    "Check the database connection.");
+
+                return;
+            }
+
+            if (type == "Practical")
+            {
+                try
+                {
+                    bool vehicleConflict =
+                        bookingService.HasVehicleConflict(
+                            vehicle.VehicleId,
+                            start.Date,
+                            start.TimeOfDay,
+                            start.Add(LessonDuration).TimeOfDay);
+
+                    if (vehicleConflict)
+                    {
+                        Warn(
+                            "The selected vehicle already has " +
+                            "a booking during this time slot.");
+
+                        return;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogBookingOptionsError(
+                        "Check vehicle booking conflict", ex);
+
+                    Warn(
+                        "Unable to verify vehicle availability. " +
+                        "Check the database connection.");
+
+                    return;
+                }
+            }
+
+            try
+            {
+                bool studentConflict =
+                    bookingService.HasStudentConflict(
+                        enrollment.StudentId,
+                        start.Date,
+                        start.TimeOfDay,
+                        start.Add(LessonDuration).TimeOfDay);
+
+                if (studentConflict)
+                {
+                    Warn(
+                        "The selected student already has " +
+                        "a booking during this time slot.");
+
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogBookingOptionsError(
+                    "Check student booking conflict", ex);
+
+                Warn(
+                    "Unable to verify student availability. " +
+                    "Check the database connection.");
+
+                return;
+            }
+
 
             string vehicleDetails = type == "Practical" ? vehicle.RegistrationNumber + " - " + vehicle.Transmission : "Not required";
             MessageBox.Show(
@@ -640,7 +733,7 @@ enrollment.Transmission + "\n" +
                 "Date: " + start.ToString("dd MMM yyyy") + "\n" +
                 "Time: " + slot + "\n" +
                 "Vehicle: " + vehicleDetails +
-                "\n\nBooking conflicts have not been verified.",
+                "\n\nPreview validations passed. Availability must be checked again before saving.",
                 "Booking Preview", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
