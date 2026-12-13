@@ -17,6 +17,7 @@ namespace DSMS.Views
     {
         private readonly ExaminationService service = new ExaminationService();
         private readonly DispatcherTimer permissionTimer = new DispatcherTimer();
+        private readonly DispatcherTimer searchTimer = new DispatcherTimer();
         private List<Examination> examinations = new List<Examination>();
         private List<Enrollment> candidates = new List<Enrollment>();
         private User pageUser;
@@ -39,7 +40,9 @@ namespace DSMS.Views
             btnViewDetails.Click += ViewDetails_Click;
             cmbStudent.SelectionChanged += Student_SelectionChanged;
             cmbEnrollment.SelectionChanged += Enrollment_SelectionChanged;
-            txtSearch.TextChanged += (s, e) => ApplyFilters();
+            txtSearch.TextChanged += Search_TextChanged;
+            searchTimer.Interval = TimeSpan.FromMilliseconds(350);
+            searchTimer.Tick += SearchTimer_Tick;
             cmbExamType.SelectionChanged += (s, e) => ApplyFilters();
             cmbStatus.SelectionChanged += (s, e) => ApplyFilters();
             dpExamFilter.SelectedDateChanged += (s, e) => ApplyFilters();
@@ -184,8 +187,22 @@ namespace DSMS.Views
                 txtNotice.Text += " No accessible examination records found.";
         }
 
+        private void Search_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            searchTimer.Stop();
+            if (loading || !dataAvailable) return;
+            searchTimer.Start();
+        }
+
+        private void SearchTimer_Tick(object sender, EventArgs e)
+        {
+            searchTimer.Stop();
+            ApplyFilters();
+        }
+
         private void ApplyFilters()
         {
+            searchTimer.Stop();
             if (loading || !dataAvailable) return;
             loading = true;
             try { ValidateCachedAccess(); RenderExaminations(); }
@@ -423,6 +440,7 @@ namespace DSMS.Views
         // Call while loading is true, to suppress selection events.
         private void ClearData()
         {
+            searchTimer.Stop();
             dataAvailable = false;
             FilterPanel.IsEnabled = false;
             dgExaminations.ItemsSource = null;

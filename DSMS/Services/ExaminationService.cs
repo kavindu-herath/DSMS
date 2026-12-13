@@ -235,6 +235,7 @@ namespace DSMS.Services
                     if (!Active) return "Student or enrollment is inactive.";
                     if (TheoryPassed) return "Theory examination already passed.";
                     if (TheoryScheduled) return "Theory examination already scheduled.";
+                    // A zero-lesson requirement is already satisfied; an exam is still required.
                     if (CompletedTheory < RequiredTheory)
                         return "Required theory lessons are not completed.";
                     return null;
@@ -249,6 +250,7 @@ namespace DSMS.Services
                     if (PracticalPassed) return "Practical examination already passed.";
                     if (PracticalScheduled) return "Practical examination already scheduled.";
                     if (!TheoryPassed) return "Pass the theory examination first.";
+                    // Zero practical lessons satisfy the lesson quota, not the theory-pass rule.
                     if (CompletedPractical < RequiredPractical)
                         return "Required practical lessons are not completed.";
                     return null;
@@ -414,6 +416,8 @@ namespace DSMS.Services
                         string error = examType == "Theory" ? eligibility.TheoryError : eligibility.PracticalError;
                         if (error != null) throw new ExaminationValidationException(error);
 
+                        // Exam durations are not part of the current schema or agreed scope.
+                        // This is an exact start-time check, not an overlap check.
                         // Student cannot have two scheduled exams starting at the same time,
                         // even if the exams belong to different enrollments.
                         using (var command = new MySqlCommand(@"
