@@ -842,6 +842,110 @@ namespace DSMS.Services
             }
         }
 
+        public void CancelBooking(
+    int bookingId,
+    DateTime expectedStart)
+        {
+            EnsurePermission();
+
+            if (bookingId <= 0)
+            {
+                throw new ArgumentException(
+                    "Invalid booking ID.");
+            }
+
+            ExecuteBookingTransaction<int>(
+                (connection, transaction) =>
+                {
+                    Booking original = ReadBookingForChange(
+                        connection,
+                        transaction,
+                        bookingId,
+                        false);
+
+                    LockBookingResources(
+                        connection,
+                        transaction,
+                        original.EnrollmentId,
+                        original.InstructorId,
+                        original.VehicleId);
+
+                    Booking booking = ReadBookingForChange(
+                        connection,
+                        transaction,
+                        bookingId,
+                        true);
+
+                    if (booking.EnrollmentId != original.EnrollmentId ||
+                        booking.InstructorId != original.InstructorId ||
+                        booking.VehicleId != original.VehicleId ||
+                        booking.LessonType != original.LessonType)
+                    {
+                        throw new InvalidOperationException(
+                            "Booking details have changed. Refresh and retry.");
+                    }
+
+                    if (booking.Status != "Scheduled")
+                    {
+                        throw new InvalidOperationException(
+                            "Only scheduled bookings can be cancelled.");
+                    }
+
+                    DateTime bookingStart =
+                        booking.BookingDate.Date.Add(
+                            booking.StartTime);
+
+                    if (bookingStart != expectedStart)
+                    {
+                        throw new InvalidOperationException(
+                            "The booking schedule has changed. Refresh and retry.");
+                    }
+
+                    if (bookingStart <= DateTime.Now)
+                    {
+                        throw new InvalidOperationException(
+                            "Past bookings cannot be cancelled.");
+                    }
+
+                    return UpdateBookingStatusToCancelled(
+                        connection,
+                        transaction,
+                        bookingId);
+                });
+        }
+
+        private static int UpdateBookingStatusToCancelled(
+                MySqlConnection connection,
+                MySqlTransaction transaction,
+                int bookingId)
+        {
+            const string sql = @"
+        UPDATE bookings
+        SET status = 'Cancelled'
+        WHERE booking_id = @bookingId
+            AND status = 'Scheduled'";
+
+            using (var command =
+                new MySqlCommand(sql, connection))
+            {
+                command.Transaction = transaction;
+
+                command.Parameters.AddWithValue(
+                    "@bookingId", bookingId);
+
+                int affectedRows =
+                    command.ExecuteNonQuery();
+
+                if (affectedRows != 1)
+                {
+                    throw new InvalidOperationException(
+                        "Unable to cancel the booking.");
+                }
+
+                return affectedRows;
+            }
+        }
+
 
 
         public int CreateBooking(

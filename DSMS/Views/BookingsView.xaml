@@ -209,7 +209,12 @@ SelectionChanged="BookingSelection_Changed">
         Margin="0,0,5,0"
         Click="Reschedule_Click"
         IsEnabled="False"/>
-                            <Button Content="Cancel Booking" Style="{StaticResource Action}" Background="#FDE5E5" IsEnabled="False"/>
+                            <Button x:Name="btnCancelBooking"
+        Content="Cancel Booking"
+        Style="{StaticResource Action}"
+        Background="#FDE5E5"
+        Click="CancelBooking_Click"
+        IsEnabled="False"/>
                         </WrapPanel>
                         <TextBlock x:Name="txtResults" Text="0 booking records" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="11"/>
                     </DockPanel>

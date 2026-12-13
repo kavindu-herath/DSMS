@@ -107,10 +107,13 @@ namespace DSMS.Views
             LoadBookings();
         }
 
+        
+
         private void LoadBookings()
         {
             CloseRescheduleEditor();
             btnReschedule.IsEnabled = false;
+            btnCancelBooking.IsEnabled = false;
 
             bookingDataLoaded = false;
 
@@ -768,17 +771,22 @@ namespace DSMS.Views
             object sender,
             SelectionChangedEventArgs e)
         {
-            if (btnReschedule == null)
+            if (btnReschedule == null ||
+                btnCancelBooking == null)
                 return;
 
             Booking booking =
                 dgBookings.SelectedItem as Booking;
 
-            btnReschedule.IsEnabled =
+            bool canModify =
                 initialized &&
                 bookingDataLoaded &&
                 CanManageBookings() &&
                 CanRescheduleBooking(booking);
+
+            btnReschedule.IsEnabled = canModify;
+
+            btnCancelBooking.IsEnabled = canModify;
 
             CloseRescheduleEditor();
         }
@@ -1021,6 +1029,90 @@ namespace DSMS.Views
             RoutedEventArgs e)
         {
             CloseRescheduleEditor();
+        }
+
+        private void CancelBooking_Click(
+    object sender,
+    RoutedEventArgs e)
+        {
+            if (!initialized ||
+                !bookingDataLoaded ||
+                !CanManageBookings())
+                return;
+
+            Booking booking =
+                dgBookings.SelectedItem as Booking;
+
+            if (!CanRescheduleBooking(booking))
+            {
+                Warn("Select a future scheduled booking.");
+                return;
+            }
+
+            DateTime expectedStart =
+                booking.BookingDate.Date.Add(
+                    booking.StartTime);
+
+            MessageBoxResult confirmation = MessageBox.Show(
+                "Are you sure you want to cancel this booking?\n\n" +
+
+                "Booking ID: " + booking.BookingId + "\n" +
+                "Student: " + booking.StudentName + "\n" +
+                "Instructor: " + booking.InstructorName + "\n" +
+                "Lesson Type: " + booking.LessonType + "\n" +
+                "Date: " + booking.DateLabel + "\n" +
+                "Time: " + booking.TimeLabel + "\n\n" +
+
+                "The booking history will be preserved.",
+
+                "Confirm Cancellation",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No);
+
+            if (confirmation != MessageBoxResult.Yes)
+                return;
+
+            btnCancelBooking.IsEnabled = false;
+            btnReschedule.IsEnabled = false;
+
+            try
+            {
+                bookingService.CancelBooking(
+                    booking.BookingId,
+                    expectedStart);
+            }
+            catch (InvalidOperationException ex)
+            {
+                Warn(ex.Message);
+                LoadBookings();
+                return;
+            }
+            catch (Exception ex)
+            {
+                LogBookingOptionsError(
+                    "Cancel booking", ex);
+
+                Warn(
+                    "Unable to confirm the cancellation. " +
+                    "Refresh the booking list before retrying.");
+
+                LoadBookings();
+                return;
+            }
+
+            CloseRescheduleEditor();
+
+            Editor.Visibility =
+                Visibility.Collapsed;
+
+            MessageBox.Show(
+                "Booking cancelled successfully!",
+                "Booking Cancelled",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+
+            LoadBookings();
         }
 
 
