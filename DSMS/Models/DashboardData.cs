@@ -50,5 +50,16 @@ namespace DSMS.Models
 
         public List<Booking> TodaySchedule { get; set; }
             = new List<Booking>();
+
+
+        // Payment Statistics
+
+        public int PendingPayments { get; set; }
+
+        public int FullyPaidEnrollments { get; set; }
+
+        public decimal OutstandingAmount { get; set; }
+
+        public decimal TodayCollections { get; set; }
     }
 }

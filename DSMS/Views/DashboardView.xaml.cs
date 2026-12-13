@@ -46,6 +46,8 @@ namespace DSMS.Views
             LoadVehicleStatistics();
 
             LoadTodayLessonStatistics();
+
+            LoadPaymentStatistics();
         }
 
 
@@ -469,6 +471,85 @@ namespace DSMS.Views
                     " | Other metrics: pending";
             }
         }
+
+        // Load Payment Statistics
+
+        private void LoadPaymentStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Receptionist")
+                return;
+
+            value3.Text = "—";
+            card3.ToolTip = null;
+
+            if (Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != currentRole)
+            {
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetPaymentStatistics();
+
+                value3.Text =
+                    data.PendingPayments.ToString("D2");
+
+                card3.ToolTip =
+                    "Pending enrollments: " +
+                    data.PendingPayments +
+
+                    "\nFully paid: " +
+                    data.FullyPaidEnrollments +
+
+                    "\nOutstanding: LKR " +
+                    data.OutstandingAmount.ToString("N2") +
+
+                    "\nToday's collections: LKR " +
+                    data.TodayCollections.ToString("N2");
+            }
+            catch (Exception ex)
+            {
+                value3.Text = "—";
+                card3.ToolTip = null;
+
+                System.Diagnostics.Debug.WriteLine(
+                    ex.GetType().Name);
+
+                MessageBox.Show(
+                    "Unable to load payment statistics. " +
+                    "Check the database connection.",
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
+            txtDataStatus.Text =
+                "Students: " +
+                (value1.Text == "—"
+                    ? "unavailable" : "live") +
+
+                " | Lessons: " +
+                (value2.Text == "—"
+                    ? "unavailable" : "live") +
+
+                " | Payments: " +
+                (value3.Text == "—"
+                    ? "unavailable" : "live") +
+
+                " | Exams: pending";
+        }
+
 
 
         // Navigate to Selected Module
