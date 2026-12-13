@@ -130,7 +130,72 @@ namespace DSMS.Services
             return enrollments;
         }
 
-      public List<Booking> GetAllBookings()
+        public int GetRemainingLessons(
+    int enrollmentId,
+    string lessonType)
+        {
+            EnsurePermission();
+
+            if (lessonType != "Theory" &&
+                lessonType != "Practical")
+            {
+                throw new ArgumentException(
+                    "Invalid lesson type.");
+            }
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                const string sql = @"
+            SELECT
+                CASE
+                    WHEN @lessonType = 'Theory'
+                    THEN e.theory_lessons
+                    ELSE e.practical_lessons
+                END -
+                (
+                    SELECT COUNT(*)
+                    FROM bookings b
+                    WHERE b.enrollment_id =
+                        e.enrollment_id
+                    AND b.lesson_type = @lessonType
+                    AND b.status IN
+                        ('Scheduled', 'Completed')
+                )
+            FROM enrollments e
+            INNER JOIN students s
+                ON e.student_id = s.student_id
+            WHERE e.enrollment_id = @enrollmentId
+                AND e.status = 'Active'
+                AND s.status = 'Active'";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@enrollmentId", enrollmentId);
+
+                    command.Parameters.AddWithValue(
+                        "@lessonType", lessonType);
+
+                    object result = command.ExecuteScalar();
+
+                    if (result == null ||
+                        result == DBNull.Value)
+                    {
+                        throw new InvalidOperationException(
+                            "The enrollment is no longer active.");
+                    }
+
+                    return Math.Max(
+                        0, Convert.ToInt32(result));
+                }
+            }
+        }
+
+
+        public List<Booking> GetAllBookings()
         {
             EnsurePermission();
 

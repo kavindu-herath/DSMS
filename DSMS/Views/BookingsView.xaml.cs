@@ -519,6 +519,19 @@ namespace DSMS.Views
             }
 
 
+            if (string.IsNullOrWhiteSpace(instructor.VehicleCategory) || string.IsNullOrWhiteSpace(enrollment.VehicleCategory) || !string.Equals(
+                    instructor.VehicleCategory.Trim(),
+                    enrollment.VehicleCategory.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                Warn(
+                    "The selected instructor is not eligible " +
+                    "for the enrollment vehicle category.");
+
+                return;
+            }
+
+
             if (type == "Practical")
             {
                 if (vehicle == null)
@@ -526,20 +539,84 @@ namespace DSMS.Views
                     Warn(cmbVehicle.IsEnabled
                         ? "Select a vehicle for a practical lesson."
                         : "No vehicle options are available. Select Theory or retry by switching back to Practical.");
+
                     return;
                 }
+
                 if (vehicle.Status != "Available")
                 {
                     Warn("The selected vehicle is unavailable.");
                     return;
                 }
+
+                if (string.IsNullOrWhiteSpace(enrollment.VehicleCategory) ||
+                    string.IsNullOrWhiteSpace(vehicle.VehicleCategory) ||
+                    !string.Equals(
+                        enrollment.VehicleCategory.Trim(),
+                        vehicle.VehicleCategory.Trim(),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    Warn(
+                        "The selected vehicle category does not match " +
+                        "the enrollment category.");
+
+                    return;
+                }
+
+                if (string.IsNullOrWhiteSpace(enrollment.Transmission) ||
+                    string.IsNullOrWhiteSpace(vehicle.Transmission) ||
+                    !string.Equals(
+                        enrollment.Transmission.Trim(),
+                        vehicle.Transmission.Trim(),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    Warn(
+                        "The selected vehicle transmission does not match " +
+                        "the enrollment transmission.");
+
+                    return;
+                }
             }
+
             DateTime start = dpBookingDate.SelectedDate.Value.Date.AddHours(slot.Hour);
             if (!ValidateInstructorAvailability(instructor, start))
             {
                 LoadAvailableTimeSlots();
                 return;
             }
+
+            int remainingLessons;
+
+            try
+            {
+                remainingLessons =
+                    bookingService.GetRemainingLessons(
+                        enrollment.EnrollmentId,
+                        type);
+            }
+            catch (Exception ex)
+            {
+                LogBookingOptionsError(
+                    "Check remaining lessons", ex);
+
+                Warn(
+                    "Unable to verify remaining lessons. " +
+                    "Check the enrollment and database connection.");
+
+                return;
+            }
+
+            if (remainingLessons <= 0)
+            {
+                Warn(
+                    "No remaining " +
+                    type.ToLowerInvariant() +
+                    " lessons are available for this enrollment.");
+
+                return;
+            }
+
+
             string vehicleDetails = type == "Practical" ? vehicle.RegistrationNumber + " - " + vehicle.Transmission : "Not required";
             MessageBox.Show(
                 "Preview only - No booking was saved.\n\n" +
@@ -558,11 +635,12 @@ enrollment.VehicleCategory + "\n" +
 "Transmission: " +
 enrollment.Transmission + "\n" +
                 "Lesson Type: " + type + "\n" +
+                "Remaining Lessons: " + remainingLessons + "\n" +
                 "Instructor: " + instructor.FullName + "\n" +
                 "Date: " + start.ToString("dd MMM yyyy") + "\n" +
                 "Time: " + slot + "\n" +
                 "Vehicle: " + vehicleDetails +
-                "\n\nEnrollment eligibility, category/transmission compatibility and booking conflicts have not been verified.",
+                "\n\nBooking conflicts have not been verified.",
                 "Booking Preview", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
