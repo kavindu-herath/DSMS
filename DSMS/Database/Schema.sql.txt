@@ -229,4 +229,66 @@ CREATE TABLE IF NOT EXISTS bookings
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Payment Management Table
+
+CREATE TABLE IF NOT EXISTS payments
+(
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+
+    enrollment_id INT NOT NULL,
+
+    amount DECIMAL(10,2) NOT NULL,
+
+    payment_method ENUM(
+        'Cash',
+        'Card',
+        'Bank Transfer'
+    ) NOT NULL,
+
+    reference_number VARCHAR(100) NULL,
+
+    payment_date DATE NOT NULL,
+
+    received_by_user_id INT NOT NULL,
+
+    created_at DATETIME NOT NULL
+        DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_payment_enrollment
+        FOREIGN KEY (enrollment_id)
+        REFERENCES enrollments(enrollment_id)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT,
+
+    CONSTRAINT fk_payment_user
+        FOREIGN KEY (received_by_user_id)
+        REFERENCES users(user_id)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT,
+
+    CONSTRAINT chk_payment_amount
+        CHECK (amount > 0),
+
+    CONSTRAINT chk_payment_reference
+        CHECK (
+            payment_method = 'Cash'
+            OR (
+                reference_number IS NOT NULL
+                AND CHAR_LENGTH(
+                    TRIM(reference_number)
+                ) > 0
+            )
+        ),
+
+    INDEX idx_payment_enrollment
+        (enrollment_id),
+
+    INDEX idx_payment_date
+        (payment_date),
+
+    INDEX idx_payment_received_by
+        (received_by_user_id)
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 SHOW TABLES;
