@@ -377,6 +377,122 @@ namespace DSMS.Services
             return data;
         }
 
+        // Get Payment Statistics
+
+        public DashboardData GetPaymentStatistics()
+        {
+            if (Session.CurrentUser == null)
+            {
+                throw new UnauthorizedAccessException(
+                    "Please log in first.");
+            }
+
+            string role =
+                Session.CurrentUser.GetRole();
+
+            if (role != "Admin" &&
+                role != "Receptionist")
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            DashboardData data = new DashboardData();
+
+            DateTime today = DateTime.Today;
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string query = @"
+                    SELECT
+
+                        COUNT(CASE
+                            WHEN balances.outstanding > 0
+                            THEN 1 END)
+                            AS pending_payments,
+
+                        COUNT(CASE
+                            WHEN balances.outstanding = 0
+                            THEN 1 END)
+                            AS fully_paid,
+
+                        COALESCE(
+                            SUM(balances.outstanding), 0)
+                            AS outstanding_amount,
+
+                        (
+                            SELECT COALESCE(SUM(amount), 0)
+                            FROM payments
+                            WHERE payment_date = @today
+                        ) AS today_collections
+
+                    FROM
+                    (
+                        SELECT
+                            e.enrollment_id,
+
+                            GREATEST(
+                                e.final_fee -
+                                COALESCE(p.total_paid, 0),
+                                0
+                            ) AS outstanding
+
+                        FROM enrollments e
+
+                        LEFT JOIN
+                        (
+                            SELECT
+                                enrollment_id,
+                                SUM(amount) AS total_paid
+
+                            FROM payments
+
+                            GROUP BY enrollment_id
+
+                        ) p
+                            ON e.enrollment_id =
+                               p.enrollment_id
+
+                        WHERE e.status = 'Active'
+
+                    ) balances";
+
+                using (var command =
+                    new MySqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@today", today);
+
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        if (reader.Read())
+                        {
+                            data.PendingPayments =
+                                reader.GetInt32(
+                                    "pending_payments");
+
+                            data.FullyPaidEnrollments =
+                                reader.GetInt32(
+                                    "fully_paid");
+
+                            data.OutstandingAmount =
+                                reader.GetDecimal(
+                                    "outstanding_amount");
+
+                            data.TodayCollections =
+                                reader.GetDecimal(
+                                    "today_collections");
+                        }
+                    }
+                }
+            }
+
+            return data;
+        }
+
 
     }
 }
