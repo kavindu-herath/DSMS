@@ -678,33 +678,75 @@ namespace DSMS.Views
 
                 return;
             }
+            string vehicleDetails = type == "Practical"
+    ? vehicle.RegistrationNumber + " - " + vehicle.Transmission
+    : "Not required";
 
-
-            string vehicleDetails = type == "Practical" ? vehicle.RegistrationNumber + " - " + vehicle.Transmission : "Not required";
-            MessageBox.Show(
-                "Preview only - No booking was saved.\n\n" +
-                "Enrollment ID: " +
-enrollment.EnrollmentId + "\n" +
-
-"Student: " +
-enrollment.StudentName + "\n" +
-
-"Package: " +
-enrollment.PackageName + "\n" +
-
-"Vehicle Category: " +
-enrollment.VehicleCategory + "\n" +
-
-"Transmission: " +
-enrollment.Transmission + "\n" +
-                "Lesson Type: " + type + "\n" +
-                "Remaining Lessons: " + remainingLessons + "\n" +
+            MessageBoxResult confirmation = MessageBox.Show(
+                "Confirm the following booking:\n\n" +
+                "Student: " + enrollment.StudentName + "\n" +
                 "Instructor: " + instructor.FullName + "\n" +
+                "Lesson Type: " + type + "\n" +
                 "Date: " + start.ToString("dd MMM yyyy") + "\n" +
                 "Time: " + slot + "\n" +
-                "Vehicle: " + vehicleDetails +
-                "\n\nPreview validations passed. Availability must be checked again before saving.",
-                "Booking Preview", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Vehicle: " + vehicleDetails + "\n\n" +
+                "Do you want to save this booking?",
+                "Confirm Booking",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+
+            if (confirmation != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            int bookingId;
+
+            btnSaveBooking.IsEnabled = false;
+
+            try
+            {
+                bookingId = bookingService.CreateBooking(
+                    enrollment.EnrollmentId,
+                    instructor.InstructorId,
+                    type == "Practical"
+                        ? (int?)vehicle.VehicleId
+                        : null,
+                    type,
+                    start);
+            }
+            catch (InvalidOperationException ex)
+            {
+                Warn(ex.Message);
+                return;
+            }
+            catch (Exception ex)
+            {
+                LogBookingOptionsError("Save booking", ex);
+
+                Warn("Unable to confirm the booking was saved. " +
+                     "Refresh the booking list before retrying.");
+
+                return;
+            }
+            finally
+            {
+                btnSaveBooking.IsEnabled = true;
+            }
+
+            Editor.Visibility = Visibility.Collapsed;
+
+            MessageBox.Show(
+                "Booking saved successfully!\n\n" +
+                "Booking ID: " + bookingId,
+                "Booking Saved",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+
+            LoadBookings();
+
+
         }
 
         private void Close_Click(object sender, RoutedEventArgs e)
