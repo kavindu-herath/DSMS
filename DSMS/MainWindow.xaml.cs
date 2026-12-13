@@ -266,6 +266,24 @@ namespace DSMS
 
                 MainContent.Content = new EnrollmentsView();
             }
+
+            else if (moduleName == "Payments")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new PaymentsView();
+            }
+
                        else if (moduleName == "Course Packages")
             {
                 if (currentRole != "Admin" &&
