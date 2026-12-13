@@ -40,6 +40,8 @@ namespace DSMS.Views
             ConfigureDashboard();
 
             LoadStudentStatistics();
+
+            LoadInstructorStatistics();
         }
 
 
@@ -197,6 +199,74 @@ namespace DSMS.Views
                 System.Diagnostics.Debug.WriteLine(ex);
                 MessageBox.Show("Unable to load student statistics. Check the database connection and schema.",
                     "Dashboard", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        // Load Instructor Statistics
+
+        private void LoadInstructorStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Admin")
+                return;
+
+            value2.Text = "—";
+            card2.ToolTip = null;
+
+            if (Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != currentRole)
+            {
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetInstructorStatistics();
+
+                value2.Text =
+                    data.TotalInstructors.ToString("D2");
+
+                card2.ToolTip =
+                    "Active instructors: " +
+                    data.ActiveInstructors +
+                    " | Inactive instructors: " +
+                    data.InactiveInstructors;
+
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Instructors: live" +
+                    " | Other metrics: pending";
+            }
+            catch (Exception ex)
+            {
+                value2.Text = "—";
+                card2.ToolTip = null;
+
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Instructors: unavailable";
+
+                System.Diagnostics.Debug.WriteLine(ex);
+
+                MessageBox.Show(
+                    "Unable to load instructor statistics. " +
+                    "Check the database connection.",
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
             }
         }
 
