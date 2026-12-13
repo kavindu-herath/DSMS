@@ -69,12 +69,16 @@ namespace DSMS.Services
             }
         }
 
-        // All stored exam dates/times use the school's local time. Configure the
-        // MySQL session/server time zone and workstation clocks consistently.
+        // Exam dates/times represent Sri Lanka local wall-clock time (UTC+05:30).
+        // Use MySQL's UTC clock rather than the workstation or session time zone.
         private static DateTime ReadDatabaseTime(MySqlConnection connection, MySqlTransaction tx)
         {
-            using (var command = new MySqlCommand("SELECT CURRENT_TIMESTAMP", connection, tx))
-                return Convert.ToDateTime(command.ExecuteScalar());
+            using (var command = new MySqlCommand(
+                "SELECT DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 330 MINUTE)", connection, tx))
+            {
+                return DateTime.SpecifyKind(Convert.ToDateTime(command.ExecuteScalar()),
+                    DateTimeKind.Unspecified);
+            }
         }
 
         private static void EnsureAccount(MySqlConnection connection, User user)
@@ -103,12 +107,21 @@ namespace DSMS.Services
         // Used for permission revalidation before displaying cached exam data.
         public HashSet<int> GetAccessibleEnrollmentIds()
         {
+            DateTime serverNow;
+            return GetAccessibleEnrollmentIds(out serverNow);
+        }
+
+        public HashSet<int> GetAccessibleEnrollmentIds(out DateTime serverNow)
+        {
             User user = RequireSession(false);
             using (var connection = db.GetConnection())
             {
                 connection.Open();
                 EnsureAccount(connection, user);
-                return ReadAccessibleEnrollmentIds(connection, user);
+                HashSet<int> ids = ReadAccessibleEnrollmentIds(connection, user);
+                serverNow = ReadDatabaseTime(connection, null);
+                EnsureAccount(connection, user);
+                return ids;
             }
         }
 

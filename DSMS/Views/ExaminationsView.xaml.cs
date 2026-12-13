@@ -24,6 +24,16 @@ namespace DSMS.Views
         private bool loading;
         private bool dataAvailable;
         private Window activeExaminationDialog;
+        private DateTime databaseTimeAtSync;
+        private readonly System.Diagnostics.Stopwatch databaseClock =
+            new System.Diagnostics.Stopwatch();
+
+        // This estimated display clock is refreshed by the existing permission checks.
+        // Every write still validates the current time in its MySQL transaction.
+        private DateTime DatabaseNow
+        {
+            get { return databaseTimeAtSync.Add(databaseClock.Elapsed); }
+        }
         private ExaminationService.EligibilityResult currentEligibility;
 
         public ExaminationsView()
@@ -112,11 +122,15 @@ namespace DSMS.Views
         private void ValidateCachedAccess()
         {
             RequirePageSession();
-            HashSet<int> allowed = service.GetAccessibleEnrollmentIds();
+            DateTime serverNow;
+            HashSet<int> allowed = service.GetAccessibleEnrollmentIds(out serverNow);
             RequirePageSession();
             if (examinations.Any(x => !allowed.Contains(x.EnrollmentId)) ||
                 candidates.Any(x => !allowed.Contains(x.EnrollmentId)))
                 throw new UnauthorizedAccessException("Enrollment access has changed.");
+
+            databaseTimeAtSync = serverNow;
+            databaseClock.Restart();
         }
 
         private void PermissionTimer_Tick(object sender, EventArgs e)
@@ -404,7 +418,7 @@ namespace DSMS.Views
 
         private bool CanScheduleSelectedExam()
         {
-            if (loading || !dataAvailable || !CanManageExaminations() ||
+            if (loading || !dataAvailable || !databaseClock.IsRunning || !CanManageExaminations() ||
                 RegistrationPanel.Visibility != Visibility.Visible || currentEligibility == null)
                 return false;
             EnrollmentOption option = cmbEnrollment.SelectedItem as EnrollmentOption;
@@ -416,7 +430,7 @@ namespace DSMS.Views
             TimeSpan time;
             return eligible && dpRegistrationDate.SelectedDate.HasValue &&
                 TryGetRegistrationTime(out time) &&
-                dpRegistrationDate.SelectedDate.Value.Date.Add(time) > DateTime.Now;
+                dpRegistrationDate.SelectedDate.Value.Date.Add(time) > DatabaseNow;
         }
 
         private void SaveExam_Click(object sender, RoutedEventArgs e)
@@ -489,8 +503,8 @@ namespace DSMS.Views
         private bool CanRescheduleSelectedExam()
         {
             Examination exam = dgExaminations.SelectedItem as Examination;
-            return !loading && dataAvailable && CanManageExaminations() && exam != null &&
-                exam.Status == "Scheduled" && exam.ExamDate.Date.Add(exam.ExamTime) > DateTime.Now;
+            return !loading && dataAvailable && databaseClock.IsRunning && CanManageExaminations() && exam != null &&
+                exam.Status == "Scheduled" && exam.ExamDate.Date.Add(exam.ExamTime) > DatabaseNow;
         }
 
         private void Reschedule_Click(object sender, RoutedEventArgs e)
@@ -606,10 +620,10 @@ namespace DSMS.Views
             save.Click += (sender, args) =>
             {
                 TimeSpan parsed;
-                if (!datePicker.SelectedDate.HasValue ||
+                if (!databaseClock.IsRunning || !datePicker.SelectedDate.HasValue ||
                     !TimeSpan.TryParseExact(timeBox.Text.Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out parsed) ||
                     parsed < TimeSpan.Zero || parsed >= TimeSpan.FromDays(1) ||
-                    datePicker.SelectedDate.Value.Date.Add(parsed) <= DateTime.Now)
+                    datePicker.SelectedDate.Value.Date.Add(parsed) <= DatabaseNow)
                 {
                     error.Text = "Enter a valid future date and time.";
                     return;
@@ -633,9 +647,9 @@ namespace DSMS.Views
         private bool CanRecordSelectedResult()
         {
             Examination exam = dgExaminations.SelectedItem as Examination;
-            return !loading && dataAvailable && CanManageExaminations() && exam != null &&
+            return !loading && dataAvailable && databaseClock.IsRunning && CanManageExaminations() && exam != null &&
                 exam.Status == "Scheduled" && !exam.ResultRecordedAt.HasValue &&
-                exam.ExamDate.Date.Add(exam.ExamTime) <= DateTime.Now;
+                exam.ExamDate.Date.Add(exam.ExamTime) <= DatabaseNow;
         }
 
         private void RecordResult_Click(object sender, RoutedEventArgs e)
@@ -786,7 +800,7 @@ namespace DSMS.Views
         private bool CanRetrySelectedExam()
         {
             Examination exam = dgExaminations.SelectedItem as Examination;
-            return !loading && dataAvailable && CanManageExaminations() && exam != null &&
+            return !loading && dataAvailable && databaseClock.IsRunning && CanManageExaminations() && exam != null &&
                 ExaminationService.IsRetryStatus(exam.Status) &&
                 !examinations.Any(x => x.EnrollmentId == exam.EnrollmentId &&
                     x.ExamType == exam.ExamType && (x.AttemptNumber > exam.AttemptNumber ||
@@ -796,9 +810,9 @@ namespace DSMS.Views
         private bool CanCancelSelectedExam()
         {
             Examination exam = dgExaminations.SelectedItem as Examination;
-            return !loading && dataAvailable && CanManageExaminations() && exam != null &&
+            return !loading && dataAvailable && databaseClock.IsRunning && CanManageExaminations() && exam != null &&
                 exam.Status == "Scheduled" && !exam.ResultRecordedAt.HasValue &&
-                exam.ExamDate.Date.Add(exam.ExamTime) > DateTime.Now;
+                exam.ExamDate.Date.Add(exam.ExamTime) > DatabaseNow;
         }
 
         private void ReExam_Click(object sender, RoutedEventArgs e)
@@ -979,6 +993,7 @@ namespace DSMS.Views
         {
             searchTimer.Stop();
             dataAvailable = false;
+            databaseClock.Reset();
             FilterPanel.IsEnabled = false;
             dgExaminations.ItemsSource = null;
             examinations.Clear();
