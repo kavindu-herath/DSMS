@@ -164,8 +164,8 @@
                         <DatePicker x:Name="dpFilter" Width="145" SelectedDateChanged="Filter_Changed"/>
                         <Button Content="Clear date" Style="{StaticResource Action}" Margin="8,0,0,0" Click="ClearDate_Click"/>
                     </DockPanel>
-                    <DataGrid x:Name="dgBookings" Height="248" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F2F4" BorderThickness="0" Background="White" ScrollViewer.HorizontalScrollBarVisibility="Auto">
-                        SelectionChanged="BookingSelection_Changed"
+                    <DataGrid x:Name="dgBookings" Height="248" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F2F4" BorderThickness="0" Background="White" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+SelectionChanged="BookingSelection_Changed">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ID" Binding="{Binding BookingId}" Width="45" ElementStyle="{StaticResource CellText}"/>
                             <DataGridTextColumn Header="STUDENT" Binding="{Binding StudentName}" Width="135" ElementStyle="{StaticResource CellText}"/>

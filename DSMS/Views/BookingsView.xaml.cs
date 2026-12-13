@@ -109,6 +109,9 @@ namespace DSMS.Views
 
         private void LoadBookings()
         {
+            CloseRescheduleEditor();
+            btnReschedule.IsEnabled = false;
+
             bookingDataLoaded = false;
 
             btnNew.IsEnabled = false;
@@ -748,8 +751,7 @@ namespace DSMS.Views
                 MessageBoxImage.Information);
 
             LoadBookings();
-            CloseRescheduleEditor();
-            btnReschedule.IsEnabled = false;
+            
 
 
         }
