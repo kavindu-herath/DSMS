@@ -339,16 +339,23 @@ namespace DSMS.Views
             PreviewSlot slot = cmbTime.SelectedItem as PreviewSlot;
             Instructor instructor = cmbInstructor.SelectedItem as Instructor;
             Vehicle vehicle = cmbVehicle.SelectedItem as Vehicle;
+
+            if (enrollment == null || instructor == null ||
+    !dpBookingDate.SelectedDate.HasValue ||
+    slot == null ||
+    (type != "Theory" && type != "Practical"))
+            {
+                Warn("Complete all required booking details.");
+                return;
+            }
+
             if (enrollment.Status != "Active")
             {
                 Warn("Select an active enrollment.");
                 return;
             }
-            if (enrollment == null || instructor == null || !dpBookingDate.SelectedDate.HasValue || slot == null || (type != "Theory" && type != "Practical"))
-            {
-                Warn("Complete all required booking details.");
-                return;
-            }
+
+
             if (type == "Practical")
             {
                 if (vehicle == null)
