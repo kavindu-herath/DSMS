@@ -3,7 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     FontFamily="Segoe UI"
     Background="White"
-    Loaded="UserControl_Loaded">
+    Loaded="UserControl_Loaded"
+    Unloaded="UserControl_Unloaded">
 
     <UserControl.Resources>
 
@@ -109,7 +110,7 @@
 
                     <StackPanel>
 
-                        <TextBlock Text="UPCOMING LESSONS"
+                        <TextBlock Text="UPCOMING STUDENTS"
                                    FontWeight="SemiBold"
                                    FontSize="12"/>
 
@@ -128,19 +129,37 @@
             <!-- Search Section -->
 
             <Border Background="#F1F2F4"
-                    CornerRadius="10"
-                    Padding="12"
-                    Margin="0,0,0,18">
+        CornerRadius="10"
+        Padding="12"
+        Margin="0,0,0,18">
 
-                <TextBox x:Name="txtSearch"
-                         Height="36"
-                         Padding="10,5"
-                         MaxLength="100"
-                         VerticalContentAlignment="Center"
-                         Text="Search students..."
-                         IsEnabled="False"/>
+    <DockPanel LastChildFill="True">
 
-            </Border>
+        <Button DockPanel.Dock="Right"
+                Content="Refresh / Retry"
+                Click="Refresh_Click"
+                Height="36"
+                Width="140"
+                Margin="12,0,0,0"
+                Background="#18181B"
+                Foreground="White"
+                BorderThickness="0"
+                FontWeight="SemiBold"
+                Cursor="Hand"/>
+
+        <TextBox x:Name="txtSearch"
+                 TextChanged="Search_TextChanged"
+                 Height="36"
+                 MaxLength="100"
+                 Padding="10,5"
+                 VerticalContentAlignment="Center"
+                 Text=""
+                 ToolTip="Search students..."
+                 IsEnabled="False"/>
+
+    </DockPanel>
+
+</Border>
 
             <!-- Student Records -->
 
@@ -204,7 +223,7 @@
                 <TextBlock x:Name="txtNotice"
                            Foreground="#775B12"
                            TextWrapping="Wrap"
-                           Text="Student assignment data is not connected yet."/>
+                           Text="Loading assigned students..."/>
 
             </Border>
 
