@@ -110,7 +110,103 @@ namespace DSMS.Services
 
             return vehicles;
         }
+                // Get vehicles assigned to the logged-in instructor
+        public List<Vehicle> GetMyAssignedVehicles()
+        {
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
 
+            if (instructor == null ||
+                instructor.GetRole() != "Instructor" ||
+                instructor.InstructorId <= 0)
+            {
+                throw new UnauthorizedAccessException(
+                    "Only linked instructors can view assigned vehicles.");
+            }
+
+            List<Vehicle> vehicles =
+                new List<Vehicle>();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                const string sql = @"
+                    SELECT DISTINCT
+                        v.vehicle_id,
+                        v.registration_number,
+                        v.brand,
+                        v.model,
+                        v.vehicle_category,
+                        v.transmission,
+                        v.status
+                    FROM vehicles v
+
+                    INNER JOIN bookings b
+                        ON v.vehicle_id = b.vehicle_id
+
+                    INNER JOIN users u
+                        ON b.instructor_id = u.instructor_id
+
+                    INNER JOIN instructors i
+                        ON i.instructor_id = u.instructor_id
+
+                    WHERE u.user_id = @userId
+                        AND u.instructor_id = @instructorId
+                        AND u.role = 'Instructor'
+                        AND u.status = 'Active'
+                        AND i.status = 'Active'
+                        AND b.lesson_type = 'Practical'
+                        AND b.status = 'Scheduled'
+
+                    ORDER BY v.registration_number";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@userId",
+                        instructor.UserId);
+
+                    command.Parameters.AddWithValue(
+                        "@instructorId",
+                        instructor.InstructorId);
+
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            vehicles.Add(new Vehicle
+                            {
+                                VehicleId =
+                                    reader.GetInt32("vehicle_id"),
+
+                                RegistrationNumber =
+                                    reader.GetString("registration_number"),
+
+                                Brand =
+                                    reader.GetString("brand"),
+
+                                Model =
+                                    reader.GetString("model"),
+
+                                VehicleCategory =
+                                    reader.GetString("vehicle_category"),
+
+                                Transmission =
+                                    reader.GetString("transmission"),
+
+                                Status =
+                                    reader.GetString("status")
+                            });
+                        }
+                    }
+                }
+            }
+
+            return vehicles;
+        }
         private void ValidateVehicle(Vehicle vehicle)
         {
             if (vehicle == null)
