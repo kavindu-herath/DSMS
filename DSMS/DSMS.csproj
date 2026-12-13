@@ -106,6 +106,7 @@
     </ApplicationDefinition>
     <Compile Include="Models\Booking.cs" />
     <Compile Include="Models\DashboardData.cs" />
+    <Compile Include="Models\Examination.cs" />
     <Compile Include="Models\Instructor.cs" />
     <Compile Include="Models\InstructorOption.cs" />
     <Compile Include="Models\Student.cs" />
@@ -117,6 +118,7 @@
     <Compile Include="Models\Vehicle.cs" />
     <Compile Include="Services\BookingService.cs" />
     <Compile Include="Services\DashboardService.cs" />
+    <Compile Include="Services\ExaminationService.cs" />
     <Compile Include="Services\InstructorService.cs" />
     <Compile Include="Services\StudentService.cs" />
     <Compile Include="Services\PackageService.cs" />
