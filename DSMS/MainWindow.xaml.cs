@@ -351,6 +351,25 @@ namespace DSMS
                 MainContent.Content = new MyStudentsView();
             }
 
+            else if (moduleName == "Examinations")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist" &&
+                    currentRole != "Instructor")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new ExaminationsView();
+            }
+
+
             else if (moduleName == "Training Progress")
             {
                 if (currentRole != "Admin" &&
