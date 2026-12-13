@@ -469,8 +469,18 @@
                                Style="{StaticResource FieldLabel}"/>
 
                     <ComboBox x:Name="cmbEnrollment"
-                              DisplayMemberPath="PackageName"
-                              SelectionChanged="Enrollment_SelectionChanged"/>
+                              SelectionChanged="Enrollment_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="ID: "/>
+                                    <TextBlock Text="{Binding EnrollmentId}"/>
+                                    <TextBlock Text=" - "/>
+                                    <TextBlock Text="{Binding PackageName}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
 
                     <!-- Fee Breakdown -->
 
@@ -543,7 +553,7 @@
 
                     </ComboBox>
 
-                    <TextBlock Text="Reference Number (Optional)"
+                    <TextBlock x:Name="txtReferenceLabel" Text="Reference Number (Optional)"
                                Style="{StaticResource FieldLabel}"/>
 
                     <TextBox x:Name="txtReference"

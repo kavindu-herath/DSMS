@@ -171,7 +171,9 @@ namespace DSMS.Views
             AddSamplePayment(
                 4, 4, 10000m, "Bank Transfer");
 
-            cmbStudent.ItemsSource = students;
+            cmbStudent.ItemsSource = students
+            .Where(x => x.Status == "Active")
+            .ToList();
         }
 
         private void AddSamplePayment(
@@ -412,7 +414,8 @@ namespace DSMS.Views
                         .Where(x =>
                             x.StudentId ==
                                 student.StudentId &&
-                            x.Status == "Active" &&
+                            (x.Status == "Active" ||
+                            x.Status == "Completed") &&
                             GetOutstanding(x) > 0m)
                         .ToList();
             }
@@ -501,6 +504,10 @@ namespace DSMS.Views
 
             if (student == null)
                 return "Please select a student.";
+                if (student.Status != "Active")
+{
+            return "The selected student is not active.";
+}
 
             Enrollment enrollment =
                 cmbEnrollment.SelectedItem
@@ -515,8 +522,11 @@ namespace DSMS.Views
                 return "Invalid enrollment selection.";
             }
 
-            if (enrollment.Status != "Active")
-                return "Enrollment is not active.";
+            if (enrollment.Status != "Active" &&
+                enrollment.Status != "Completed")
+            {
+                return "This enrollment is not eligible for payments.";
+            }
 
             decimal outstanding =
                 GetOutstanding(enrollment);
@@ -551,6 +561,19 @@ namespace DSMS.Views
             {
                 return "Select a valid payment method.";
             }
+            string reference = txtReference.Text.Trim();
+
+            if (reference.Length > 100)
+            {
+                return "Reference number cannot exceed 100 characters.";
+            }
+
+            if ((method == "Card" ||
+                method == "Bank Transfer") &&
+                string.IsNullOrWhiteSpace(reference))
+            {
+                return "Transaction reference number is required.";
+            }
 
             if (!dpPaymentDate.SelectedDate.HasValue)
                 return "Select a payment date.";
@@ -579,6 +602,12 @@ namespace DSMS.Views
         {
             if (!ready)
                 return;
+                string method = GetPaymentMethod();
+
+        txtReferenceLabel.Text =
+            (method == "Card" || method == "Bank Transfer")
+                ? "Reference Number (Required)"
+                : "Reference Number (Optional)";
 
             Enrollment enrollment =
                 cmbEnrollment.SelectedItem
