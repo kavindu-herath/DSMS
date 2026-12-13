@@ -155,6 +155,16 @@
                         VerticalAlignment="Center"
                         Click="NewPayment_Click"/>
 
+                <Button x:Name="btnRefreshDatabase"
+                        DockPanel.Dock="Right"
+                        Content="Refresh / Retry"
+                        Background="#E4E4E7"
+                        Foreground="#18181B"
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource Action}"
+                        Click="RefreshDatabase_Click"/>
+
                 <StackPanel>
 
                     <TextBlock Text="Payment Management"
@@ -260,15 +270,15 @@
 
             </UniformGrid>
 
-            <!-- Sample Data Warning -->
+            <!-- Database Status Notice -->
 
             <Border Background="#FFF9E1"
                     CornerRadius="8"
                     Padding="10"
                     Margin="0,0,0,12">
 
-                <TextBlock
-                    Text="UI preview only. Payments are not saved to MySQL."
+            <TextBlock x:Name="txtDataNotice"
+                    Text="Loading payment records..."
                     Foreground="#775B12"
                     FontSize="11"
                     TextWrapping="Wrap"/>
