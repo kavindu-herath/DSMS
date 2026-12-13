@@ -1,0 +1,47 @@
+-- Payment transaction reference migration
+-- PR #35 review correction
+-- Back up the database before execution.
+
+-- Step 1: Check existing table structure.
+
+SHOW CREATE TABLE payments;
+
+-- Step 2: Check existing duplicate references.
+-- Stop if this query returns any records.
+-- Resolve duplicates manually without deleting payment history.
+
+SELECT
+    payment_method,
+    UPPER(TRIM(reference_number)) AS normalized_reference,
+    COUNT(*) AS duplicate_count
+FROM payments
+WHERE payment_method IN ('Card', 'Bank Transfer')
+GROUP BY
+    payment_method,
+    UPPER(TRIM(reference_number))
+HAVING COUNT(*) > 1;
+
+-- Step 3: Execute only if no duplicates exist
+-- and the column and constraint are not already present.
+-- Run during a maintenance window.
+
+ALTER TABLE payments
+ADD COLUMN unique_transaction_reference VARCHAR(100)
+    GENERATED ALWAYS AS (
+        CASE
+            WHEN payment_method IN ('Card', 'Bank Transfer')
+            THEN UPPER(TRIM(reference_number))
+            ELSE NULL
+        END
+    ) STORED,
+ADD CONSTRAINT uq_payment_method_reference
+    UNIQUE (
+        payment_method,
+        unique_transaction_reference
+    );
+
+-- Step 4: Verify updated table structure.
+
+SHOW CREATE TABLE payments;
+
+SHOW INDEX FROM payments;

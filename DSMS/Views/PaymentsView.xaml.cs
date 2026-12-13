@@ -7,216 +7,216 @@ using System.Windows;
 using System.Windows.Controls;
 using DSMS.Helpers;
 using DSMS.Models;
+using DSMS.Services;
+using System.Diagnostics;
+using MySql.Data.MySqlClient;
 
 namespace DSMS.Views
 {
     public partial class PaymentsView : UserControl
     {
-        private readonly List<Student> students =
-            new List<Student>();
+    private readonly List<Student> students =
+                new List<Student>();
 
-        private readonly List<Enrollment> enrollments =
-            new List<Enrollment>();
+    private readonly List<Enrollment> enrollments =
+                new List<Enrollment>();
 
-        private readonly List<Payment> payments =
-            new List<Payment>();
+    private readonly List<Payment> payments =
+                new List<Payment>();
 
-        private bool ready;
+    private readonly StudentService studentService =
+                new StudentService();
 
-        public PaymentsView()
-        {
-            InitializeComponent();
+    private readonly EnrollmentService enrollmentService =
+                new EnrollmentService();
 
-            if (!CanManagePayments())
+    private readonly PaymentService paymentService =
+                new PaymentService();
+
+            private bool ready;
+
+            private bool dataAvailable;
+
+            public PaymentsView()
             {
-                IsEnabled = false;
+                InitializeComponent();
 
-                MessageBox.Show(
-                    "Access Denied.",
-                    "Permission Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
+                if (!CanManagePayments())
+                {
+                    IsEnabled = false;
 
-                return;
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                ready = true;
+
+                LoadDatabaseData();
             }
 
-            LoadSampleData();
+            // Role permissions
 
-            ready = true;
+            private bool CanManagePayments()
+            {
+                if (Session.CurrentUser == null)
+                    return false;
 
-            RefreshPayments();
+                string role =
+                    Session.CurrentUser.GetRole();
 
-            UpdatePaymentForm();
-        }
+                return role == "Admin" ||
+                    role == "Receptionist";
+            }
 
-        // Role permissions
+        // Load actual MySQL records
 
-        private bool CanManagePayments()
+    private void RefreshDatabase_Click(
+    object sender,
+    RoutedEventArgs e)
+    {
+        if (!ready || !CanManagePayments())
+            return;
+
+        PaymentEditor.Visibility =
+            Visibility.Collapsed;
+
+        btnSavePayment.IsEnabled = false;
+
+        LoadDatabaseData();
+    }
+
+    private static void LogDatabaseFailure(
+    string operation,
+    Exception ex)
+{
+    try
+    {
+        MySqlException mysqlException =
+            ex as MySqlException;
+
+        string errorCode =
+            mysqlException != null
+                ? mysqlException.Number.ToString()
+                : "N/A";
+
+        Trace.TraceError(
+            "[Payment Management] UTC={0}; " +
+            "Operation={1}; ExceptionType={2}; " +
+            "ErrorCode={3}",
+            DateTime.UtcNow.ToString("o"),
+            operation,
+            ex.GetType().Name,
+            errorCode);
+
+        Trace.Flush();
+    }
+    catch (Exception)
+    {
+        // Logging failures must not interrupt
+        // payment error recovery.
+    }
+}
+
+    private bool LoadDatabaseData()
+    {
+        if (!CanManagePayments())
+            return false;
+
+        dataAvailable = false;
+
+        try
         {
-            if (Session.CurrentUser == null)
-                return false;
+            var loadedStudents =
+                studentService.GetAllStudents();
 
-            string role =
-                Session.CurrentUser.GetRole();
+            var loadedEnrollments =
+                enrollmentService.GetAllEnrollments();
 
-            return role == "Admin" ||
-                   role == "Receptionist";
-        }
+            var loadedPayments =
+                paymentService.GetAllPayments();
 
-        // Temporary sample data
-
-        private void LoadSampleData()
-        {
             students.Clear();
             enrollments.Clear();
             payments.Clear();
 
-            students.Add(new Student
-            {
-                StudentId = 1,
-                FullName = "Sample Student A",
-                NIC = "SAMPLE001",
-                Status = "Active"
-            });
+            students.AddRange(loadedStudents);
 
-            students.Add(new Student
-            {
-                StudentId = 2,
-                FullName = "Sample Student B",
-                NIC = "SAMPLE002",
-                Status = "Active"
-            });
+            enrollments.AddRange(loadedEnrollments);
 
-            students.Add(new Student
-            {
-                StudentId = 3,
-                FullName = "Sample Student C",
-                NIC = "SAMPLE003",
-                Status = "Active"
-            });
+            payments.AddRange(loadedPayments);
 
-            students.Add(new Student
-            {
-                StudentId = 4,
-                FullName = "Sample Student D",
-                NIC = "SAMPLE004",
-                Status = "Active"
-            });
+            cmbStudent.ItemsSource = null;
 
-            enrollments.Add(new Enrollment
-            {
-                EnrollmentId = 1,
-                StudentId = 1,
-                PackageId = 1,
-                StudentName = "Sample Student A",
-                StudentNIC = "SAMPLE001",
-                PackageName = "Light Vehicle - Manual",
-                FinalFee = 35000m,
-                EnrollmentDate =
-                    DateTime.Today.AddDays(-10),
-                Status = "Active"
-            });
+            cmbEnrollment.ItemsSource = null;
 
-            enrollments.Add(new Enrollment
-            {
-                EnrollmentId = 2,
-                StudentId = 2,
-                PackageId = 2,
-                StudentName = "Sample Student B",
-                StudentNIC = "SAMPLE002",
-                PackageName = "Light Vehicle - Automatic",
-                FinalFee = 35000m,
-                EnrollmentDate =
-                    DateTime.Today.AddDays(-8),
-                Status = "Active"
-            });
+            cmbStudent.ItemsSource =
+                students
+                    .Where(x => x.Status == "Active")
+                    .ToList();
 
-            enrollments.Add(new Enrollment
-            {
-                EnrollmentId = 3,
-                StudentId = 3,
-                PackageId = 3,
-                StudentName = "Sample Student C",
-                StudentNIC = "SAMPLE003",
-                PackageName = "Motorcycle",
-                FinalFee = 25000m,
-                EnrollmentDate =
-                    DateTime.Today.AddDays(-6),
-                Status = "Active"
-            });
+            cmbStudent.SelectedIndex = -1;
 
-            enrollments.Add(new Enrollment
-            {
-                EnrollmentId = 4,
-                StudentId = 4,
-                PackageId = 4,
-                StudentName = "Sample Student D",
-                StudentNIC = "SAMPLE004",
-                PackageName = "Sample Course Package",
-                FinalFee = 30000m,
-                EnrollmentDate =
-                    DateTime.Today.AddDays(-5),
-                Status = "Active"
-            });
+            dataAvailable = true;
 
-            AddSamplePayment(
-                1, 1, 35000m, "Cash");
+            txtDataNotice.Text =
+                "Database records loaded successfully. " +
+                "Payments are saved to MySQL.";
 
-            AddSamplePayment(
-                2, 2, 15000m, "Card");
+            btnNewPayment.IsEnabled = true;
 
-            AddSamplePayment(
-                3, 3, 25000m, "Cash");
+            RefreshPayments();
 
-            AddSamplePayment(
-                4, 4, 10000m, "Bank Transfer");
+            UpdatePaymentForm();
 
-            cmbStudent.ItemsSource = students
-            .Where(x => x.Status == "Active")
-            .ToList();
+            return true;
         }
-
-        private void AddSamplePayment(
-            int paymentId,
-            int enrollmentId,
-            decimal amount,
-            string method)
+        catch (Exception ex)
         {
-            Enrollment enrollment =
-                enrollments.First(
-                    x => x.EnrollmentId == enrollmentId);
+            LogDatabaseFailure("Load", ex);
 
-            payments.Add(new Payment
-            {
-                PaymentId = paymentId,
+            dataAvailable = false;
 
-                EnrollmentId = enrollmentId,
+            txtDataNotice.Text =
+                "Unable to load payment records. " +
+                "Check the database connection and select Refresh / Retry.";
 
-                Amount = amount,
+            students.Clear();
+            enrollments.Clear();
+            payments.Clear();
 
-                PaymentMethod = method,
+            cmbStudent.ItemsSource = null;
 
-                ReferenceNumber =
-                    method == "Cash"
-                        ? string.Empty
-                        : "SAMPLE-REF-" + paymentId,
+            cmbEnrollment.ItemsSource = null;
 
-                PaymentDate =
-                    DateTime.Today.AddDays(-2),
+            PaymentEditor.Visibility =
+                Visibility.Collapsed;
 
-                StudentName =
-                    enrollment.StudentName,
+            btnNewPayment.IsEnabled = false;
 
-                StudentNIC =
-                    enrollment.StudentNIC,
+            btnSavePayment.IsEnabled = false;
 
-                PackageName =
-                    enrollment.PackageName,
+            RefreshPayments();
 
-                ReceivedByName =
-                    "Sample Staff"
-            });
+            txtTotalCollected.Text = "Unavailable";
+            txtOutstanding.Text = "Unavailable";
+            txtFullyPaid.Text = "-";
+            txtPartiallyPaid.Text = "-";
+
+            MessageBox.Show(
+                "Unable to load payment data. " +
+                "Please check the database connection.",
+                "Database Error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+
+            return false;
         }
+    }
 
         // Currency formatting
 
@@ -252,6 +252,15 @@ namespace DSMS.Views
 
         private void UpdateSummaryCards()
         {
+            if (!dataAvailable)
+            {
+                    txtTotalCollected.Text = "Unavailable";
+                    txtOutstanding.Text = "Unavailable";
+                    txtFullyPaid.Text = "-";
+                    txtPartiallyPaid.Text = "-";
+
+                return;
+            }
             decimal collected =
                 payments.Sum(x => x.Amount);
 
@@ -307,6 +316,21 @@ namespace DSMS.Views
             if (!ready)
                 return;
 
+                if (!dataAvailable)
+        {
+            dgPayments.ItemsSource = null;
+            dgPayments.SelectedItem = null;
+
+                    btnViewDetails.IsEnabled = false;
+                    btnViewReceipt.IsEnabled = false;
+                    btnNewPayment.IsEnabled = false;
+                    btnSavePayment.IsEnabled = false;
+
+                UpdateSummaryCards();
+
+                return;
+        }
+
             string search =
                 txtSearch.Text.Trim();
 
@@ -339,8 +363,8 @@ namespace DSMS.Views
             object sender,
             TextChangedEventArgs e)
         {
-            if (!ready)
-                return;
+            if (!ready || !dataAvailable)
+            return;
 
             RefreshPayments();
         }
@@ -369,8 +393,12 @@ namespace DSMS.Views
             object sender,
             RoutedEventArgs e)
         {
-            if (!ready || !CanManagePayments())
-                return;
+            if (!ready ||
+            !dataAvailable ||
+            !CanManagePayments())
+        {
+            return;
+        }
 
             cmbStudent.SelectedIndex = -1;
 
@@ -496,18 +524,22 @@ namespace DSMS.Views
 
         private string GetValidationError()
         {
-            if (!CanManagePayments())
-                return "Access denied.";
+             if (!CanManagePayments())
+        return "Access denied.";
+
+            if (!dataAvailable)
+        return "Payment database is unavailable.";
 
             Student student =
                 cmbStudent.SelectedItem as Student;
 
             if (student == null)
                 return "Please select a student.";
-                if (student.Status != "Active")
-{
+
+            if (student.Status != "Active")
+            {
             return "The selected student is not active.";
-}
+            }
 
             Enrollment enrollment =
                 cmbEnrollment.SelectedItem
@@ -596,6 +628,7 @@ namespace DSMS.Views
             return string.Empty;
         }
 
+
         // Update payment form
 
         private void UpdatePaymentForm()
@@ -669,111 +702,171 @@ namespace DSMS.Views
             object sender,
             RoutedEventArgs e)
         {
-            if (!ready || !CanManagePayments())
-                return;
-
-            string error =
-                GetValidationError();
-
-            if (!string.IsNullOrEmpty(error))
+            if (!ready ||
+                    !dataAvailable ||
+                    !CanManagePayments())
             {
-                txtValidation.Text = error;
-                return;
+                    return;
             }
 
-            Enrollment enrollment =
-                cmbEnrollment.SelectedItem
-                    as Enrollment;
+                string error =
+                        GetValidationError();
 
-            decimal amount;
-
-            if (!TryGetAmount(out amount))
-                return;
-
-            MessageBoxResult result =
-                MessageBox.Show(
-                    "Confirm payment of " +
-                    FormatMoney(amount) +
-                    "?\n\nThis is a sample-data operation.",
-                    "Confirm Payment",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-
-            if (result != MessageBoxResult.Yes)
-                return;
-
-            if (!string.IsNullOrEmpty(
-                GetValidationError()))
+                    if (!string.IsNullOrEmpty(error))
             {
-                UpdatePaymentForm();
-                return;
+                    txtValidation.Text = error;
+                    return;
             }
 
-            int nextId =
-                payments.Count == 0
-                    ? 1
-                    : payments.Max(
-                        x => x.PaymentId) + 1;
+                    Enrollment enrollment =
+                        cmbEnrollment.SelectedItem
+                            as Enrollment;
 
-            Payment payment = new Payment
-            {
-                PaymentId = nextId,
+                    decimal amount;
 
-                EnrollmentId =
-                    enrollment.EnrollmentId,
+                    if (!TryGetAmount(out amount))
+                        return;
 
-                Amount = amount,
+                    MessageBoxResult result =
+                        MessageBox.Show(
+                            "Confirm payment of " +
+                            FormatMoney(amount) +
+                            "?\n\nThis payment will be saved to the database.",
+                            "Confirm Payment",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Question);
 
-                PaymentMethod =
-                    GetPaymentMethod(),
+                    if (result != MessageBoxResult.Yes)
+                        return;
 
-                ReferenceNumber =
-                    txtReference.Text.Trim(),
+                    if (!string.IsNullOrEmpty(
+                        GetValidationError()))
+                    {
+                        UpdatePaymentForm();
+                        return;
+                    }
 
-                PaymentDate =
-                    dpPaymentDate.SelectedDate
-                        .Value.Date,
 
-                ReceivedByUserId =
-                    Session.CurrentUser.UserId,
 
-                ReceivedByName =
-                    Session.CurrentUser.FullName,
+                    Payment payment = new Payment
+                    {
 
-                StudentName =
-                    enrollment.StudentName,
 
-                StudentNIC =
-                    enrollment.StudentNIC,
+                        EnrollmentId =
+                            enrollment.EnrollmentId,
 
-                PackageName =
-                    enrollment.PackageName
-            };
+                        Amount = amount,
 
-            payments.Add(payment);
+                        PaymentMethod =
+                            GetPaymentMethod(),
+
+                        ReferenceNumber =
+                            txtReference.Text.Trim(),
+
+                        PaymentDate =
+                            dpPaymentDate.SelectedDate
+                                .Value.Date,
+
+                        ReceivedByUserId =
+                            Session.CurrentUser.UserId,
+
+                        ReceivedByName =
+                            Session.CurrentUser.FullName,
+
+                        StudentName =
+                            enrollment.StudentName,
+
+                        StudentNIC =
+                            enrollment.StudentNIC,
+
+                        PackageName =
+                            enrollment.PackageName
+                    };
+
+                    btnSavePayment.IsEnabled = false;
+
+        try
+        {
+            paymentService.RegisterPayment(payment);
+        }
+
+
+catch (UnauthorizedAccessException)
+{
+    PaymentEditor.Visibility =
+        Visibility.Collapsed;
+
+    btnSavePayment.IsEnabled = false;
+    btnNewPayment.IsEnabled = false;
+
+    MessageBox.Show(
+        "Access denied.",
+        "Permission Error",
+        MessageBoxButton.OK,
+        MessageBoxImage.Warning);
+
+    return;
+}
+catch (PaymentValidationException ex)
+{
+    PaymentEditor.Visibility =
+        Visibility.Collapsed;
+
+    btnSavePayment.IsEnabled = false;
+
+    MessageBox.Show(
+        ex.Message,
+        "Payment Validation",
+        MessageBoxButton.OK,
+        MessageBoxImage.Warning);
+
+    LoadDatabaseData();
+    return;
+}
+
+        catch (Exception ex)
+        {
+            LogDatabaseFailure("Register", ex);
+
+            dataAvailable = false;
 
             PaymentEditor.Visibility =
                 Visibility.Collapsed;
 
-            btnSavePayment.IsEnabled = false;
-
-            txtValidation.Text = string.Empty;
-
-            txtSearch.Clear();
-
-            RefreshPayments();
-
             MessageBox.Show(
-                "Sample payment registered successfully." +
-                "\nReceipt: " +
-                payment.ReceiptNumber +
-                "\nRemaining Balance: " +
-                FormatMoney(
-                    GetOutstanding(enrollment)),
-                "Payment Management",
+                "Unable to confirm payment registration. " +
+                "Check existing payment records before trying again.",
+                "Payment Error",
                 MessageBoxButton.OK,
-                MessageBoxImage.Information);
+                MessageBoxImage.Warning);
+
+            LoadDatabaseData();
+
+            return;
         }
+
+        PaymentEditor.Visibility =
+            Visibility.Collapsed;
+
+        btnSavePayment.IsEnabled = false;
+
+        txtValidation.Text = string.Empty;
+
+        txtSearch.Clear();
+
+        bool refreshed = LoadDatabaseData();
+
+        MessageBox.Show(
+            "Payment registered successfully." +
+            "\nReceipt: " +
+            payment.ReceiptNumber +
+            (refreshed
+                ? "\nPayment records updated."
+                : "\nPayment saved, but records could not be refreshed."),
+            "Payment Management",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+                }
 
         // View payment details
 
@@ -815,7 +908,7 @@ namespace DSMS.Views
                 MessageBoxImage.Information);
         }
 
-        // Sample receipt preview
+        // Database payment receipt preview
 
         private void ViewReceipt_Click(
             object sender,
@@ -832,7 +925,7 @@ namespace DSMS.Views
 
             string receipt =
                 "DRIVING SCHOOL MANAGEMENT SYSTEM" +
-                "\nPAYMENT RECEIPT - SAMPLE" +
+                "\nPAYMENT RECEIPT" +
                 "\n--------------------------------" +
                 "\nReceipt: " + payment.ReceiptNumber +
                 "\nStudent: " + payment.StudentName +
@@ -847,7 +940,7 @@ namespace DSMS.Views
                 "\nReceived By: " +
                     payment.ReceivedByName +
                 "\n--------------------------------" +
-                "\nUI Preview Only - Not an official receipt.";
+                "\nReceipt preview - Not a printed receipt.";
 
             MessageBox.Show(
                 receipt,
