@@ -67,5 +67,15 @@ namespace DSMS.Models
         public int MyStudents { get; set; }
 
         public int MyCompletedLessons { get; set; }
+        
+        // Examination Statistics
+
+        public int UpcomingExams { get; set; }
+
+        public int UpcomingTheoryExams { get; set; }
+
+        public int UpcomingPracticalExams { get; set; }
+
+        public int TodayExams { get; set; }
     }
 }

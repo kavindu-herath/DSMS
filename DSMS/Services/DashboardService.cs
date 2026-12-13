@@ -805,5 +805,226 @@ namespace DSMS.Services
             return data;
         }
 
+        // Examination Dashboard Statistics
+
+        public DashboardData GetExaminationStatistics()
+        {
+            User user = Session.CurrentUser;
+
+            if (user == null || user.UserId <= 0)
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            string role = user.GetRole();
+
+            InstructorUser instructor =
+                user as InstructorUser;
+
+            if (role != "Receptionist" &&
+                role != "Instructor")
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            if (role == "Instructor" &&
+                (instructor == null ||
+                 instructor.InstructorId <= 0))
+            {
+                throw new UnauthorizedAccessException(
+                    "Invalid instructor account.");
+            }
+
+            int instructorId =
+                instructor == null
+                    ? 0
+                    : instructor.InstructorId;
+
+            DateTime now = DateTime.Now;
+
+            DashboardData data =
+                new DashboardData();
+
+            const string accessCondition = @"
+                EXISTS (
+                    SELECT 1
+                    FROM users u
+                    WHERE u.user_id = @userId
+                      AND u.role = @role
+                      AND u.status = 'Active'
+                      AND (
+                          u.role = 'Receptionist'
+                          OR (
+                              u.role = 'Instructor'
+                              AND u.instructor_id = @instructorId
+                              AND EXISTS (
+                                  SELECT 1
+                                  FROM instructors i
+                                  WHERE i.instructor_id = @instructorId
+                                    AND i.status = 'Active'
+                              )
+                          )
+                      )
+                )";
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                using (var command =
+                    new MySqlCommand(
+                        "SELECT " + accessCondition,
+                        connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@userId", user.UserId);
+
+                    command.Parameters.AddWithValue(
+                        "@role", role);
+
+                    command.Parameters.AddWithValue(
+                        "@instructorId", instructorId);
+
+                    if (Convert.ToInt32(
+                        command.ExecuteScalar()) != 1)
+                    {
+                        throw new UnauthorizedAccessException(
+                            "Account access denied.");
+                    }
+                }
+
+                string sql = @"
+                    SELECT
+                        COUNT(*) AS upcoming_exams,
+
+                        COUNT(CASE
+                            WHEN x.exam_type = 'Theory'
+                            THEN 1 END)
+                            AS upcoming_theory,
+
+                        COUNT(CASE
+                            WHEN x.exam_type = 'Practical'
+                            THEN 1 END)
+                            AS upcoming_practical,
+
+                        COUNT(CASE
+                            WHEN x.exam_date = @today
+                            THEN 1 END)
+                            AS today_exams
+
+                    FROM examinations x
+
+                    INNER JOIN enrollments e
+                        ON x.enrollment_id =
+                           e.enrollment_id
+
+                    WHERE x.status = 'Scheduled'
+
+                      AND (
+                          x.exam_date > @today
+                          OR (
+                              x.exam_date = @today
+                              AND x.exam_time >= @nowTime
+                          )
+                      )
+
+                      AND " + accessCondition + @"
+
+                      AND (
+                          @role = 'Receptionist'
+
+                          OR EXISTS (
+                              SELECT 1
+                              FROM bookings b
+
+                              WHERE b.enrollment_id =
+                                    e.enrollment_id
+
+                                AND b.instructor_id =
+                                    @instructorId
+
+                                AND b.status IN (
+                                    'Scheduled',
+                                    'Completed',
+                                    'Absent'
+                                )
+                          )
+                      )";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@userId", user.UserId);
+
+                    command.Parameters.AddWithValue(
+                        "@role", role);
+
+                    command.Parameters.AddWithValue(
+                        "@instructorId", instructorId);
+
+                    command.Parameters.AddWithValue(
+                        "@today", now.Date);
+
+                    command.Parameters.AddWithValue(
+                        "@nowTime", now.TimeOfDay);
+
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        if (reader.Read())
+                        {
+                            data.UpcomingExams =
+                                reader.GetInt32(
+                                    "upcoming_exams");
+
+                            data.UpcomingTheoryExams =
+                                reader.GetInt32(
+                                    "upcoming_theory");
+
+                            data.UpcomingPracticalExams =
+                                reader.GetInt32(
+                                    "upcoming_practical");
+
+                            data.TodayExams =
+                                reader.GetInt32(
+                                    "today_exams");
+                        }
+                    }
+                }
+
+                // Revalidate account access.
+
+                using (var command =
+                    new MySqlCommand(
+                        "SELECT " + accessCondition,
+                        connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@userId", user.UserId);
+
+                    command.Parameters.AddWithValue(
+                        "@role", role);
+
+                    command.Parameters.AddWithValue(
+                        "@instructorId", instructorId);
+
+                    if (Convert.ToInt32(
+                        command.ExecuteScalar()) != 1 ||
+                        !object.ReferenceEquals(
+                            Session.CurrentUser, user))
+                    {
+                        throw new UnauthorizedAccessException(
+                            "Account access has changed.");
+                    }
+                }
+            }
+
+            return data;
+        }
+
+
     }
 }
