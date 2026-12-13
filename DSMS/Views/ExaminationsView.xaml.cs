@@ -23,6 +23,7 @@ namespace DSMS.Views
         private User pageUser;
         private bool loading;
         private bool dataAvailable;
+        private Window activeExaminationDialog;
         private ExaminationService.EligibilityResult currentEligibility;
 
         public ExaminationsView()
@@ -118,10 +119,85 @@ namespace DSMS.Views
 
         private void PermissionTimer_Tick(object sender, EventArgs e)
         {
-            if (loading || !dataAvailable)
+            // ShowDialog runs a nested dispatcher loop. Keep checking live permissions
+            // while a management dialog is open, even though its caller is loading.
+            if (!dataAvailable || (loading && activeExaminationDialog == null))
                 return;
-            try { ValidateCachedAccess(); UpdateActions(); }
-            catch (Exception ex) { HandleFailure("Permission check", ex); }
+            try
+            {
+                if (activeExaminationDialog != null && !CanManageExaminations())
+                    throw new UnauthorizedAccessException("Management access has changed.");
+                ValidateCachedAccess();
+                UpdateActions();
+            }
+            catch (Exception ex)
+            {
+                try { HandleFailure("Permission check", ex); }
+                finally { CloseActiveExaminationDialog(); }
+            }
+        }
+
+        private void CloseActiveExaminationDialog()
+        {
+            Window dialog = activeExaminationDialog;
+            if (dialog != null && dialog.IsVisible)
+                dialog.Close();
+        }
+
+        private bool ShowAuthorizedExaminationDialog(Window dialog)
+        {
+            if (!dataAvailable || !CanManageExaminations() || activeExaminationDialog != null)
+                throw new UnauthorizedAccessException("Management access is unavailable.");
+            ValidateCachedAccess();
+            activeExaminationDialog = dialog;
+            try
+            {
+                if (dialog.ShowDialog() != true || !dataAvailable)
+                    return false;
+                // Recheck on confirmation as well as during the modal interval.
+                if (!CanManageExaminations())
+                    throw new UnauthorizedAccessException("Management access has changed.");
+                ValidateCachedAccess();
+                return true;
+            }
+            finally { activeExaminationDialog = null; }
+        }
+
+        private bool ConfirmSchedule(string type, DateTime date, TimeSpan time)
+        {
+            var dialog = new Window
+            {
+                Title = "Confirm Examination",
+                Width = 420,
+                SizeToContent = SizeToContent.Height,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ShowInTaskbar = false,
+                FontFamily = FontFamily,
+                Background = Background
+            };
+            Window owner = Window.GetWindow(this);
+            if (owner != null) dialog.Owner = owner;
+            else dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            var panel = new StackPanel { Margin = new Thickness(20) };
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Schedule this " + type + " examination for " +
+                    date.ToString("dd MMM yyyy") + " at " + time.ToString(@"hh\:mm") + "?",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            });
+            var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+            var cancel = new Button { Content = "Cancel", IsCancel = true };
+            var save = new Button { Content = "Confirm Schedule", IsDefault = true };
+            Style style = TryFindResource("ActionButton") as Style;
+            if (style != null) { cancel.Style = style; save.Style = style; }
+            save.Click += (sender, args) => { dialog.DialogResult = true; };
+            buttons.Children.Add(cancel);
+            buttons.Children.Add(save);
+            panel.Children.Add(buttons);
+            dialog.Content = panel;
+            return ShowAuthorizedExaminationDialog(dialog);
         }
 
         private void RefreshData()
@@ -355,11 +431,8 @@ namespace DSMS.Views
             try
             {
                 ValidateCachedAccess();
-                if (MessageBox.Show("Schedule this " + type + " examination for " +
-                    date.ToString("dd MMM yyyy") + " at " + time.ToString(@"hh\:mm") + "?",
-                    "Confirm Examination", MessageBoxButton.YesNo, MessageBoxImage.Question)
-                    != MessageBoxResult.Yes) return;
-                RequirePageSession();
+                if (!ConfirmSchedule(type, date, time)) return;
+                ValidateCachedAccess();
                 id = service.ScheduleExamination(selected.EnrollmentId, type, date, time, remarks);
                 saved = true;
             }
@@ -548,7 +621,7 @@ namespace DSMS.Views
                 dialog.DialogResult = true;
             };
             dialog.Content = panel;
-            if (dialog.ShowDialog() != true) return false;
+            if (!ShowAuthorizedExaminationDialog(dialog)) return false;
             date = selectedDate;
             time = selectedTime;
             return true;
@@ -672,9 +745,16 @@ namespace DSMS.Views
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 8)
             });
+            // Confirm inside the guarded window instead of opening a nested MessageBox.
+            var confirm = new CheckBox
+            {
+                Content = "I confirm that the selected result is correct.",
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            panel.Children.Add(confirm);
             var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
             var cancel = new Button { Content = "Cancel", IsCancel = true };
-            var save = new Button { Content = "Save Result", IsDefault = true, IsEnabled = false };
+            var save = new Button { Content = "Confirm & Save Result", IsDefault = true, IsEnabled = false };
             Style style = TryFindResource("ActionButton") as Style;
             if (style != null) { cancel.Style = style; save.Style = style; }
             buttons.Children.Add(cancel);
@@ -682,19 +762,23 @@ namespace DSMS.Views
             panel.Children.Add(buttons);
             string selectedResult = null;
             string selectedNote = null;
-            choice.SelectionChanged += (sender, args) => { save.IsEnabled = choice.SelectedItem != null; };
+            choice.SelectionChanged += (sender, args) =>
+            {
+                confirm.IsChecked = false;
+                save.IsEnabled = false;
+            };
+            confirm.Checked += (sender, args) => { save.IsEnabled = choice.SelectedItem != null; };
+            confirm.Unchecked += (sender, args) => { save.IsEnabled = false; };
             save.Click += (sender, args) =>
             {
                 string value = choice.SelectedItem as string;
-                if (value == null) return;
-                if (MessageBox.Show(dialog, "Save the result as " + value + "?", "Confirm Result",
-                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                if (value == null || confirm.IsChecked != true) return;
                 selectedResult = value;
                 selectedNote = noteBox.Text.Trim();
                 dialog.DialogResult = true;
             };
             dialog.Content = panel;
-            if (dialog.ShowDialog() != true) return false;
+            if (!ShowAuthorizedExaminationDialog(dialog)) return false;
             result = selectedResult;
             note = selectedNote;
             return true;
@@ -795,7 +879,11 @@ namespace DSMS.Views
                 txtNotice.Text = "Select Refresh / Retry to load examination records.";
                 PageContent.Visibility = Visibility.Collapsed;
             }
-            finally { loading = false; UpdateActions(); }
+            finally
+            {
+                try { CloseActiveExaminationDialog(); }
+                finally { loading = false; UpdateActions(); }
+            }
         }
     }
 }
