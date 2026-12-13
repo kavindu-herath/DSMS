@@ -108,7 +108,11 @@ namespace DSMS.Views
                 return;
             try
             {
-                ValidateCachedAccess();
+                EnrollmentOption selected = cmbEnrollment.SelectedItem as EnrollmentOption;
+                if (selected == null)
+                    ValidateCachedAccess();
+                else
+                    LoadTrainingProgress(selected.EnrollmentId);
             }
             catch (Exception ex)
             {
@@ -300,8 +304,17 @@ namespace DSMS.Views
                 return;
             try
             {
-                ValidateCachedAccess();
-                RenderHistoryFilters();
+                RequirePageSession();
+                EnrollmentOption selected = cmbEnrollment.SelectedItem as EnrollmentOption;
+                // An instructor may lose a single booking assignment while retaining
+                // access to the enrollment. Reload the scoped snapshot before filtering.
+                if (pageUser.GetRole() == "Instructor" && selected != null)
+                    LoadTrainingProgress(selected.EnrollmentId);
+                else
+                {
+                    ValidateCachedAccess();
+                    RenderHistoryFilters();
+                }
             }
             catch (Exception ex)
             {
