@@ -112,12 +112,14 @@
     <Compile Include="Models\Package.cs" />
     <Compile Include="Models\Enrollment.cs" />
     <Compile Include="Models\Payment.cs" />
+    <Compile Include="Models\StudentHistoryData.cs" />
     <Compile Include="Models\TrainingProgress.cs" />
     <Compile Include="Models\UserAccount.cs" />
     <Compile Include="Models\Vehicle.cs" />
     <Compile Include="Services\BookingService.cs" />
     <Compile Include="Services\DashboardService.cs" />
     <Compile Include="Services\InstructorService.cs" />
+    <Compile Include="Services\StudentHistoryService.cs" />
     <Compile Include="Services\StudentService.cs" />
     <Compile Include="Services\PackageService.cs" />
     <Compile Include="Services\EnrollmentService.cs" />
@@ -157,6 +159,9 @@
     </Compile>
     <Compile Include="Views\EnrollmentsView.xaml.cs">
       <DependentUpon>EnrollmentsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\StudentHistoryWindow.xaml.cs">
+      <DependentUpon>StudentHistoryWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\StudentsView.xaml.cs">
       <DependentUpon>StudentsView.xaml</DependentUpon>
@@ -232,6 +237,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\PaymentsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\StudentHistoryWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

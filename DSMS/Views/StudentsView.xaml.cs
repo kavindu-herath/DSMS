@@ -194,10 +194,49 @@ namespace DSMS.Views
             Editor.Visibility = Visibility.Collapsed;
         }
 
-        private void History_Click(object sender, RoutedEventArgs e)
+        private void History_Click(object sender,RoutedEventArgs e)
         {
-            MessageBox.Show("Student history will be connected after the related modules are ready.", "UI Preview", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (Session.CurrentUser == null ||
+                (Session.CurrentUser.GetRole() != "Admin" &&
+                 Session.CurrentUser.GetRole() != "Receptionist"))
+            {
+                MessageBox.Show(
+                    "Access denied.",
+                    "Student History",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+            Student selected =
+                dgStudents.SelectedItem as Student;
+
+            if (selected == null)
+            {
+                MessageBox.Show(
+                    "Please select a student first.",
+                    "Student History",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+            StudentHistoryWindow historyWindow =
+                new StudentHistoryWindow(
+                    selected.StudentId);
+
+            Window owner = Window.GetWindow(this);
+
+            if (owner != null)
+            {
+                historyWindow.Owner = owner;
+            }
+
+            historyWindow.ShowDialog();
         }
+
 
         private void Status_Click(object sender, RoutedEventArgs e)
         {
