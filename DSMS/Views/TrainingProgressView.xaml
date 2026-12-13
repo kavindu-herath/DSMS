@@ -68,6 +68,18 @@
 
             <!-- Summary Cards -->
 
+            <Button x:Name="btnRefresh"
+        Content="Refresh / Retry"
+        Background="#FACC15"
+        Foreground="#25282C"
+        FontWeight="SemiBold"
+        Height="36"
+        Width="140"
+        Margin="0,0,0,15"
+        HorizontalAlignment="Right"
+        BorderThickness="0"
+        Cursor="Hand"/>
+
             <UniformGrid Columns="4"
                          Margin="0,0,0,20">
 
