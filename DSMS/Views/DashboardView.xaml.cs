@@ -44,6 +44,8 @@ namespace DSMS.Views
             LoadInstructorStatistics();
 
             LoadVehicleStatistics();
+
+            LoadTodayLessonStatistics();
         }
 
 
@@ -340,6 +342,134 @@ namespace DSMS.Views
                     ? "unavailable" : "live") +
                 " | Other metrics: pending";
         }
+
+        // Load Today's Lessons and Schedule
+
+        private void LoadTodayLessonStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Admin" &&
+                currentRole != "Receptionist")
+            {
+                txtScheduleStatus.Text =
+                    "Assigned schedule integration pending.";
+
+                return;
+            }
+
+            // Admin uses card 4.
+            // Receptionist uses card 2.
+
+            TextBlock lessonValue =
+                currentRole == "Admin"
+                    ? value4 : value2;
+
+            Button lessonCard =
+                currentRole == "Admin"
+                    ? card4 : card2;
+
+            lessonValue.Text = "—";
+            lessonCard.ToolTip = null;
+
+            dgSchedule.ItemsSource = null;
+
+            txtScheduleStatus.Text =
+                "Loading today's schedule...";
+
+            if (Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != currentRole)
+            {
+                txtScheduleStatus.Text =
+                    "Schedule unavailable. Access denied.";
+
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetTodayLessonStatistics();
+
+                lessonValue.Text =
+                    data.TodayLessons.ToString("D2");
+
+                lessonCard.ToolTip =
+                    "Scheduled: " +
+                    data.ScheduledLessons +
+                    " | Completed: " +
+                    data.CompletedLessons +
+                    " | Absent: " +
+                    data.AbsentLessons +
+                    " | Cancelled: " +
+                    data.CancelledLessons;
+
+                dgSchedule.ItemsSource =
+                    data.TodaySchedule;
+
+                txtScheduleStatus.Text =
+                    data.TodaySchedule.Count == 0
+                    ? "No lessons scheduled for today."
+                    : data.TodaySchedule.Count +
+                      " booking records for today.";
+            }
+            catch (Exception ex)
+            {
+                lessonValue.Text = "—";
+                lessonCard.ToolTip = null;
+
+                dgSchedule.ItemsSource = null;
+
+                txtScheduleStatus.Text =
+                    "Unable to load today's schedule.";
+
+                System.Diagnostics.Debug.WriteLine(
+                    ex.GetType().Name);
+
+                MessageBox.Show(
+                    "Unable to load today's lesson statistics. " +
+                    "Check the database connection.",
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
+            if (currentRole == "Admin")
+            {
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Instructors: " +
+                    (value2.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Vehicles: " +
+                    (value3.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Lessons: " +
+                    (value4.Text == "—"
+                        ? "unavailable" : "live");
+            }
+            else
+            {
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Lessons: " +
+                    (value2.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Other metrics: pending";
+            }
+        }
+
 
         // Navigate to Selected Module
 

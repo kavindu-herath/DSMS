@@ -1,4 +1,6 @@
-﻿namespace DSMS.Models
+﻿using System.Collections.Generic;
+
+namespace DSMS.Models
 {
     public class DashboardData
     {
@@ -29,5 +31,24 @@
         public int MaintenanceVehicles { get; set; }
 
         public int InactiveVehicles { get; set; }
+
+
+        // Lesson Statistics
+
+        public int TodayLessons { get; set; }
+
+        public int ScheduledLessons { get; set; }
+
+        public int CompletedLessons { get; set; }
+
+        public int CancelledLessons { get; set; }
+
+        public int AbsentLessons { get; set; }
+
+
+        // Today's Lesson Schedule
+
+        public List<Booking> TodaySchedule { get; set; }
+            = new List<Booking>();
     }
 }

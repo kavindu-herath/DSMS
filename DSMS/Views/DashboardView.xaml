@@ -510,7 +510,8 @@
             </Grid>
 
 
-            <TextBlock Text="Schedule data is not connected yet."
+            <TextBlock x:Name="txtScheduleStatus"
+                        Text="Loading today's schedule..."
                        Foreground="#92959D" FontSize="12"
                        Margin="0,0,0,10" TextWrapping="Wrap"/>
 
@@ -547,7 +548,7 @@
 
                         <DataGridTextColumn
                             Header="TIME"
-                            Binding="{Binding Time}"
+                            Binding="{Binding TimeLabel}"
                             ElementStyle="{StaticResource TableCellText}"
                             Width="*"/>
 
