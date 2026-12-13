@@ -118,6 +118,7 @@ namespace DSMS.Models
         }
 
 
+
         // Outstanding Balance
 
         public decimal OutstandingAmount
@@ -133,6 +134,70 @@ namespace DSMS.Models
                             .Where(p => p.EnrollmentId ==
                                 e.EnrollmentId)
                             .Sum(p => p.Amount)));
+            }
+        }
+
+        // Examination History
+
+        public List<Examination> Examinations { get; set; }
+            = new List<Examination>();
+
+
+        public int TotalExaminations
+        {
+            get
+            {
+                return Examinations.Count;
+            }
+        }
+
+
+        public int PassedExaminations
+        {
+            get
+            {
+                return Examinations.Count(
+                    x => x.Status == "Passed");
+            }
+        }
+
+
+        public int FailedExaminations
+        {
+            get
+            {
+                return Examinations.Count(
+                    x => x.Status == "Failed");
+            }
+        }
+
+
+        public int ScheduledExaminations
+        {
+            get
+            {
+                return Examinations.Count(
+                    x => x.Status == "Scheduled");
+            }
+        }
+
+
+        public int AbsentExaminations
+        {
+            get
+            {
+                return Examinations.Count(
+                    x => x.Status == "Absent");
+            }
+        }
+
+
+        public int CancelledExaminations
+        {
+            get
+            {
+                return Examinations.Count(
+                    x => x.Status == "Cancelled");
             }
         }
 

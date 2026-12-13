@@ -641,22 +641,184 @@
 
                     <!-- Examination History -->
 
+                    <!-- Examination History -->
+
                     <TabItem Header="Examinations">
 
-                        <Border Background="#FFF9DF"
-                                Padding="18"
-                                CornerRadius="10"
-                                Margin="15"
-                                VerticalAlignment="Top">
+                        <StackPanel Margin="15">
 
                             <TextBlock
-                                Text="Examination history will be available after examination database integration."
-                                TextWrapping="Wrap"
-                                Foreground="#775B12"/>
+                                Text="Examination History"
+                                FontSize="20"
+                                FontWeight="Bold"
+                                Foreground="#25282C"
+                                Margin="0,0,0,12"/>
 
-                        </Border>
+                            <!-- Examination Summary -->
+
+                            <UniformGrid Columns="2">
+
+                                <Border Style="{StaticResource SummaryCard}">
+
+                                    <StackPanel>
+
+                                        <TextBlock Text="TOTAL EXAMS"
+                                                   FontWeight="SemiBold"/>
+
+                                        <TextBlock x:Name="txtTotalExams"
+                                                   Text="—"
+                                                   Style="{StaticResource CardValue}"/>
+
+                                    </StackPanel>
+
+                                </Border>
+
+                                <Border Style="{StaticResource SummaryCard}">
+
+                                    <StackPanel>
+
+                                        <TextBlock Text="PASSED"
+                                                   FontWeight="SemiBold"/>
+
+                                        <TextBlock x:Name="txtPassedExams"
+                                                   Text="—"
+                                                   Foreground="#15803D"
+                                                   Style="{StaticResource CardValue}"/>
+
+                                    </StackPanel>
+
+                                </Border>
+
+                                <Border Style="{StaticResource SummaryCard}">
+
+                                    <StackPanel>
+
+                                        <TextBlock Text="FAILED"
+                                                   FontWeight="SemiBold"/>
+
+                                        <TextBlock x:Name="txtFailedExams"
+                                                   Text="—"
+                                                   Foreground="#DC2626"
+                                                   Style="{StaticResource CardValue}"/>
+
+                                    </StackPanel>
+
+                                </Border>
+
+                                <Border Style="{StaticResource SummaryCard}">
+
+                                    <StackPanel>
+
+                                        <TextBlock Text="SCHEDULED"
+                                                   FontWeight="SemiBold"/>
+
+                                        <TextBlock x:Name="txtScheduledExams"
+                                                   Text="—"
+                                                   Foreground="#A16207"
+                                                   Style="{StaticResource CardValue}"/>
+
+                                    </StackPanel>
+
+                                </Border>
+
+                            </UniformGrid>
+
+                            <!-- Additional Statistics -->
+
+                            <Border Background="#FFF9DF"
+                                    CornerRadius="8"
+                                    Padding="12"
+                                    Margin="5,10,5,15">
+
+                                <TextBlock x:Name="txtExamBreakdown"
+                                           Text="Absent: — | Cancelled: —"
+                                           Foreground="#775B12"
+                                           TextWrapping="Wrap"/>
+
+                            </Border>
+
+                            <!-- Examination Records -->
+
+                            <DataGrid x:Name="dgExaminations"
+                                      Height="300"
+                                      IsReadOnly="True"
+                                      AutoGenerateColumns="False"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto">
+
+                                <DataGrid.Columns>
+
+                                    <DataGridTextColumn Header="Exam ID"
+                                                        Binding="{Binding ExaminationId}"
+                                                        Width="75"/>
+
+                                    <DataGridTextColumn Header="Enrollment"
+                                                        Binding="{Binding EnrollmentId}"
+                                                        Width="90"/>
+
+                                    <DataGridTextColumn Header="Course Package"
+                                                        Binding="{Binding PackageName}"
+                                                        Width="160"/>
+
+                                    <DataGridTextColumn Header="Exam Type"
+                                                        Binding="{Binding ExamType}"
+                                                        Width="100"/>
+
+                                    <DataGridTextColumn Header="Date"
+                                                        Binding="{Binding DateLabel}"
+                                                        Width="110"/>
+
+                                    <DataGridTextColumn Header="Time"
+                                                        Binding="{Binding TimeLabel}"
+                                                        Width="75"/>
+
+                                    <DataGridTextColumn Header="Attempt"
+                                                        Binding="{Binding AttemptNumber}"
+                                                        Width="80"/>
+
+                                    <DataGridTextColumn Header="Status"
+                                                        Binding="{Binding Status}"
+                                                        Width="100"/>
+
+                                    <DataGridTextColumn Header="Result Recorded"
+                                                        Binding="{Binding ResultRecordedAt,
+                                                        StringFormat='dd MMM yyyy HH:mm',
+                                                        TargetNullValue=—}"
+                                                        Width="155"/>
+
+                                    <DataGridTextColumn Header="Remarks"
+                                                        Binding="{Binding Remarks}"
+                                                        Width="220">
+
+                                        <DataGridTextColumn.ElementStyle>
+
+                                            <Style TargetType="TextBlock">
+
+                                                <Setter Property="TextTrimming"
+                                                        Value="CharacterEllipsis"/>
+
+                                                <Setter Property="ToolTip"
+                                                        Value="{Binding Remarks}"/>
+
+                                            </Style>
+
+                                        </DataGridTextColumn.ElementStyle>
+
+                                    </DataGridTextColumn>
+
+                                </DataGrid.Columns>
+
+                            </DataGrid>
+
+                            <TextBlock x:Name="txtExamHistoryNotice"
+                                       Text="Loading examination records..."
+                                       Foreground="#71717A"
+                                       TextWrapping="Wrap"
+                                       Margin="5,12,5,0"/>
+
+                        </StackPanel>
 
                     </TabItem>
+
 
                 </TabControl>
 

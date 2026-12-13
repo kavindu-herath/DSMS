@@ -228,8 +228,7 @@ namespace DSMS.Views
 
         // Display History DataGrids
 
-        private void DisplayHistoryRecords(
-            StudentHistoryData data)
+        private void DisplayHistoryRecords(StudentHistoryData data)
         {
             dgEnrollments.ItemsSource =
                 data.Enrollments;
@@ -239,7 +238,36 @@ namespace DSMS.Views
 
             dgPayments.ItemsSource =
                 data.Payments;
+
+            dgExaminations.ItemsSource =
+                data.Examinations;
+
+            txtTotalExams.Text =
+                data.TotalExaminations.ToString("D2");
+
+            txtPassedExams.Text =
+                data.PassedExaminations.ToString("D2");
+
+            txtFailedExams.Text =
+                data.FailedExaminations.ToString("D2");
+
+            txtScheduledExams.Text =
+                data.ScheduledExaminations.ToString("D2");
+
+            txtExamBreakdown.Text =
+                "Absent: " +
+                data.AbsentExaminations +
+
+                " | Cancelled: " +
+                data.CancelledExaminations;
+
+            txtExamHistoryNotice.Text =
+                data.TotalExaminations == 0
+                    ? "No examination records found."
+                    : data.TotalExaminations +
+                      " examination record(s) found.";
         }
+
 
 
         // Display Training Progress
@@ -337,6 +365,18 @@ namespace DSMS.Views
             dgEnrollments.ItemsSource = null;
             dgLessons.ItemsSource = null;
             dgPayments.ItemsSource = null;
+            dgExaminations.ItemsSource = null;
+
+            txtTotalExams.Text = "—";
+            txtPassedExams.Text = "—";
+            txtFailedExams.Text = "—";
+            txtScheduledExams.Text = "—";
+
+            txtExamBreakdown.Text =
+                "Absent: — | Cancelled: —";
+
+            txtExamHistoryNotice.Text =
+                "Examination records unavailable.";
 
             txtStudentName.Text = "—";
             txtStudentId.Text = "Student ID: —";

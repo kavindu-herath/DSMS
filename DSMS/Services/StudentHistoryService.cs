@@ -71,8 +71,7 @@ namespace DSMS.Services
 
         // Retrieve Complete Student History
 
-        public StudentHistoryData GetStudentHistory(
-            int studentId)
+        public StudentHistoryData GetStudentHistory(int studentId)
         {
             EnsurePermission();
 
@@ -111,6 +110,10 @@ namespace DSMS.Services
                         studentId, data);
 
                     LoadPayments(
+                        connection, transaction,
+                        studentId, data);
+
+                    LoadExaminations(
                         connection, transaction,
                         studentId, data);
 
@@ -545,6 +548,127 @@ namespace DSMS.Services
                 }
             }
         }
+
+        // Load Student Examination History
+
+        private void LoadExaminations(
+            MySqlConnection connection,
+            MySqlTransaction transaction,
+            int studentId,
+            StudentHistoryData data)
+        {
+            const string sql = @"
+                SELECT
+                    x.examination_id,
+                    x.enrollment_id,
+                    x.exam_type,
+                    x.exam_date,
+                    x.exam_time,
+                    x.attempt_number,
+                    x.status,
+                    x.remarks,
+                    x.result_recorded_at,
+                    x.created_at,
+                    e.student_id,
+                    s.full_name AS student_name,
+                    p.package_name
+
+                FROM examinations x
+
+                INNER JOIN enrollments e
+                    ON x.enrollment_id = e.enrollment_id
+
+                INNER JOIN students s
+                    ON e.student_id = s.student_id
+
+                INNER JOIN packages p
+                    ON e.package_id = p.package_id
+
+                WHERE e.student_id = @studentId
+
+                ORDER BY
+                    x.exam_date DESC,
+                    x.exam_time DESC,
+                    x.examination_id DESC";
+
+            using (var command =
+                new MySqlCommand(
+                    sql, connection, transaction))
+            {
+                command.Parameters.AddWithValue(
+                    "@studentId", studentId);
+
+                using (var reader =
+                    command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        Examination examination =
+                            new Examination
+                            {
+                                ExaminationId =
+                                    reader.GetInt32(
+                                        "examination_id"),
+
+                                EnrollmentId =
+                                    reader.GetInt32(
+                                        "enrollment_id"),
+
+                                StudentId =
+                                    reader.GetInt32(
+                                        "student_id"),
+
+                                StudentName =
+                                    reader.GetString(
+                                        "student_name"),
+
+                                PackageName =
+                                    reader.GetString(
+                                        "package_name"),
+
+                                ExamType =
+                                    reader.GetString(
+                                        "exam_type"),
+
+                                ExamDate =
+                                    reader.GetDateTime(
+                                        "exam_date"),
+
+                                ExamTime =
+                                    (TimeSpan)
+                                    reader["exam_time"],
+
+                                AttemptNumber =
+                                    reader.GetInt32(
+                                        "attempt_number"),
+
+                                Status =
+                                    reader.GetString(
+                                        "status"),
+
+                                Remarks =
+                                    Convert.ToString(
+                                        reader["remarks"]),
+
+                                ResultRecordedAt =
+                                    reader["result_recorded_at"]
+                                        == DBNull.Value
+                                    ? (DateTime?)null
+                                    : reader.GetDateTime(
+                                        "result_recorded_at"),
+
+                                CreatedAt =
+                                    reader.GetDateTime(
+                                        "created_at")
+                            };
+
+                        data.Examinations.Add(
+                            examination);
+                    }
+                }
+            }
+        }
+
 
 
     }
