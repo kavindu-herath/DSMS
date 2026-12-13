@@ -48,6 +48,8 @@ namespace DSMS.Views
             LoadTodayLessonStatistics();
 
             LoadPaymentStatistics();
+
+            LoadMyInstructorStatistics();
         }
 
 
@@ -550,6 +552,132 @@ namespace DSMS.Views
                 " | Exams: pending";
         }
 
+        // Load Instructor Dashboard Statistics
+
+        private void LoadMyInstructorStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Instructor")
+                return;
+
+            value1.Text = "—";
+            value2.Text = "—";
+            value3.Text = "—";
+
+            card1.ToolTip = null;
+            card2.ToolTip = null;
+            card3.ToolTip = null;
+
+            dgSchedule.ItemsSource = null;
+
+            txtScheduleStatus.Text =
+                "Loading assigned lessons...";
+
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            if (instructor == null ||
+                instructor.GetRole() != currentRole ||
+                instructor.InstructorId <= 0)
+            {
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                txtScheduleStatus.Text =
+                    "Access denied.";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetMyInstructorStatistics();
+
+                value1.Text =
+                    data.MyStudents.ToString("D2");
+
+                value2.Text =
+                    data.TodayLessons.ToString("D2");
+
+                value3.Text =
+                    data.MyCompletedLessons.ToString("D2");
+
+                card1.ToolTip =
+                    "Active assigned students: " +
+                    data.MyStudents;
+
+                card2.ToolTip =
+                    "Scheduled: " +
+                    data.ScheduledLessons +
+
+                    " | Completed: " +
+                    data.CompletedLessons +
+
+                    " | Absent: " +
+                    data.AbsentLessons +
+
+                    " | Cancelled: " +
+                    data.CancelledLessons;
+
+                card3.ToolTip =
+                    "Total completed assigned lessons: " +
+                    data.MyCompletedLessons;
+
+                dgSchedule.ItemsSource =
+                    data.TodaySchedule;
+
+                txtScheduleStatus.Text =
+                    data.TodaySchedule.Count == 0
+                    ? "No assigned lessons for today."
+                    : data.TodaySchedule.Count +
+                      " assigned booking records for today.";
+
+                txtDataStatus.Text =
+                    "My Students: live" +
+                    " | Lessons: live" +
+                    " | Completed: live" +
+                    " | Exams: pending";
+            }
+            catch (Exception ex)
+            {
+                value1.Text = "—";
+                value2.Text = "—";
+                value3.Text = "—";
+
+                card1.ToolTip = null;
+                card2.ToolTip = null;
+                card3.ToolTip = null;
+
+                dgSchedule.ItemsSource = null;
+
+                txtDataStatus.Text =
+                    "Assigned statistics unavailable";
+
+                txtScheduleStatus.Text =
+                    ex is UnauthorizedAccessException
+                    ? "Access denied."
+                    : "Unable to load assigned lessons.";
+
+                System.Diagnostics.Debug.WriteLine(
+                    ex.GetType().Name);
+
+                MessageBox.Show(
+                    ex is UnauthorizedAccessException
+                    ? "An active instructor account is required."
+                    : "Unable to load instructor statistics. " +
+                      "Check the database connection.",
+
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
 
 
         // Navigate to Selected Module

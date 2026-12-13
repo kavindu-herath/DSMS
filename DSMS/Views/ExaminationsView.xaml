@@ -80,6 +80,46 @@
                     </StackPanel>
                 </Border>
             </UniformGrid>
+            <!-- Examination registration -->
+            <Border x:Name="RegistrationPanel" Visibility="Collapsed" Background="#F1F2F4" CornerRadius="12" Padding="15" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Text="New Examination" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                    <UniformGrid Columns="2">
+                        <StackPanel Margin="5">
+                            <TextBlock Text="Student" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                            <ComboBox x:Name="cmbStudent" Height="36"/>
+                        </StackPanel>
+                        <StackPanel Margin="5">
+                            <TextBlock Text="Course Enrollment" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                            <ComboBox x:Name="cmbEnrollment" Height="36" IsEnabled="False"/>
+                        </StackPanel>
+                    </UniformGrid>
+                    <TextBlock x:Name="txtCandidateNotice" Text="Select an active student and enrollment." TextWrapping="Wrap" Margin="5,8" Foreground="#71717A"/>
+                    <UniformGrid Columns="3" Margin="0,8,0,0">
+                        <StackPanel Margin="5">
+                            <TextBlock Text="Exam Type" FontWeight="SemiBold"/>
+                            <ComboBox x:Name="cmbRegistrationType" Height="36" Margin="0,7,0,0">
+                                <ComboBoxItem Content="Theory"/>
+                                <ComboBoxItem Content="Practical"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Margin="5">
+                            <TextBlock Text="Exam Date" FontWeight="SemiBold"/>
+                            <DatePicker x:Name="dpRegistrationDate" Height="36" Margin="0,7,0,0"/>
+                        </StackPanel>
+                        <StackPanel Margin="5">
+                            <TextBlock Text="Exam Time (HH:mm)" FontWeight="SemiBold"/>
+                            <TextBox x:Name="txtRegistrationTime" Height="36" Margin="0,7,0,0" Padding="8" MaxLength="5"/>
+                        </StackPanel>
+                    </UniformGrid>
+                    <TextBlock Text="Remarks (optional)" FontWeight="SemiBold" Margin="5,8,5,4"/>
+                    <TextBox x:Name="txtRegistrationRemarks" MaxLength="500" AcceptsReturn="True" TextWrapping="Wrap" Height="60" Margin="5" Padding="8" VerticalScrollBarVisibility="Auto"/>
+                    <WrapPanel HorizontalAlignment="Right">
+                        <Button x:Name="btnCloseRegistration" Content="Close" Style="{StaticResource ActionButton}"/>
+                        <Button x:Name="btnSaveExam" Content="Schedule Examination" Style="{StaticResource ActionButton}" IsEnabled="False"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
             <!-- Search and Filters -->
             <Border x:Name="FilterPanel" Background="#F1F2F4" CornerRadius="12" Padding="15" Margin="0,0,0,20" IsEnabled="False">
                 <UniformGrid Columns="4">
@@ -137,7 +177,7 @@
             </WrapPanel>
             <!-- Information Message -->
             <Border Background="#FFF9DF" CornerRadius="10" Padding="15" Margin="0,15,0,0">
-                <TextBlock x:Name="txtNotice" Text="Examination database integration is pending." Foreground="#775B12" TextWrapping="Wrap"/>
+                <TextBlock x:Name="txtNotice" Text="Select Refresh / Retry to load examination records." Foreground="#775B12" TextWrapping="Wrap"/>
             </Border>
         </StackPanel>
     </ScrollViewer>

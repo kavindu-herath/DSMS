@@ -61,5 +61,11 @@ namespace DSMS.Models
         public decimal OutstandingAmount { get; set; }
 
         public decimal TodayCollections { get; set; }
+        
+        // Instructor Dashboard Statistics
+
+        public int MyStudents { get; set; }
+
+        public int MyCompletedLessons { get; set; }
     }
 }
