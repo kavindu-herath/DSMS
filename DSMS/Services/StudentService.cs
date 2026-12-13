@@ -29,7 +29,71 @@ namespace DSMS.Services
             }
         }
 
-        public List<Student> GetMyAssignedStudents()
+       public sealed class AssignedStudentsSnapshot
+{
+    public List<Student> Students { get; private set; }
+    public int ActiveCount { get; private set; }
+    public int UpcomingCount { get; private set; }
+
+    public AssignedStudentsSnapshot(
+        List<Student> students,
+        int activeCount,
+        int upcomingCount)
+    {
+        Students = students;
+        ActiveCount = activeCount;
+        UpcomingCount = upcomingCount;
+    }
+}
+
+private void EnsureActiveInstructor(
+    MySqlConnection connection,
+    MySqlTransaction transaction,
+    InstructorUser instructor)
+{
+    if (instructor == null ||
+        !object.ReferenceEquals(
+            Session.CurrentUser, instructor) ||
+        instructor.GetRole() != "Instructor" ||
+        instructor.UserId <= 0 ||
+        instructor.InstructorId <= 0)
+    {
+        throw new UnauthorizedAccessException(
+            "Invalid instructor session.");
+    }
+
+    const string sql = @"
+        SELECT COUNT(*)
+        FROM users u
+        INNER JOIN instructors i
+            ON i.instructor_id = u.instructor_id
+        WHERE u.user_id = @userId
+            AND u.instructor_id = @instructorId
+            AND u.role = 'Instructor'
+            AND u.status = 'Active'
+            AND i.status = 'Active'";
+
+    using (var command =
+        new MySqlCommand(sql, connection))
+    {
+        command.Transaction = transaction;
+
+        command.Parameters.AddWithValue(
+            "@userId", instructor.UserId);
+
+        command.Parameters.AddWithValue(
+            "@instructorId", instructor.InstructorId);
+
+        if (Convert.ToInt32(
+            command.ExecuteScalar()) != 1)
+        {
+            throw new UnauthorizedAccessException(
+                "An active linked instructor account is required.");
+        }
+    }
+}
+
+public AssignedStudentsSnapshot GetMyStudentsSnapshot()
 {
     InstructorUser instructor =
         Session.CurrentUser as InstructorUser;
@@ -40,192 +104,242 @@ namespace DSMS.Services
         instructor.InstructorId <= 0)
     {
         throw new UnauthorizedAccessException(
-            "Access denied. A valid instructor account is required.");
+            "Access denied.");
     }
 
-    List<Student> students = new List<Student>();
+    int userId = instructor.UserId;
+    int instructorId = instructor.InstructorId;
+
+    List<Student> students =
+        new List<Student>();
+
+    int activeCount = 0;
+    int upcomingCount = 0;
 
     using (var connection = db.GetConnection())
     {
         connection.Open();
 
-        // Validate instructor account and profile
-        const string authorizationSql = @"
-            SELECT COUNT(*)
-            FROM users u
-            INNER JOIN instructors i
-                ON i.instructor_id = u.instructor_id
-            WHERE u.user_id = @userId
-                AND u.instructor_id = @instructorId
-                AND u.role = 'Instructor'
-                AND u.status = 'Active'
-                AND i.status = 'Active'";
-
-        using (var command =
-            new MySqlCommand(authorizationSql, connection))
+        using (var transaction =
+            connection.BeginTransaction(
+                System.Data.IsolationLevel.RepeatableRead))
         {
-            command.Parameters.AddWithValue(
-                "@userId", instructor.UserId);
-
-            command.Parameters.AddWithValue(
-                "@instructorId", instructor.InstructorId);
-
-            if (Convert.ToInt32(
-                command.ExecuteScalar()) != 1)
+            try
             {
-                throw new UnauthorizedAccessException(
-                    "Access denied. An active linked instructor account is required.");
-            }
-        }
+                EnsureActiveInstructor(
+                    connection,
+                    transaction,
+                    instructor);
 
-        // Retrieve assigned students
-        const string sql = @"
-            SELECT DISTINCT
-                s.student_id,
-                s.full_name,
-                s.phone,
-                s.status
-            FROM students s
-            INNER JOIN enrollments e
-                ON s.student_id = e.student_id
-            INNER JOIN bookings b
-                ON e.enrollment_id = b.enrollment_id
-            INNER JOIN users u
-                ON b.instructor_id = u.instructor_id
-            INNER JOIN instructors i
-                ON i.instructor_id = u.instructor_id
-            WHERE u.user_id = @userId
-                AND u.instructor_id = @instructorId
-                AND u.role = 'Instructor'
-                AND u.status = 'Active'
-                AND i.status = 'Active'
-                AND e.status = 'Active'
-                AND b.status IN ('Scheduled', 'Completed')
-            ORDER BY s.full_name";
+                const string sql = @"
+                    SELECT
+                        s.student_id,
+                        s.full_name,
+                        s.phone,
+                        s.status,
 
-        using (var command =
-            new MySqlCommand(sql, connection))
-        {
-            command.Parameters.AddWithValue(
-                "@userId", instructor.UserId);
+                        (s.status = 'Active'
+                        AND EXISTS (
+                            SELECT 1
+                            FROM enrollments e
+                            INNER JOIN bookings b
+                                ON b.enrollment_id =
+                                   e.enrollment_id
+                            WHERE e.student_id = s.student_id
+                                AND e.status = 'Active'
+                                AND b.instructor_id = @instructorId
+                                AND b.status IN (
+                                    'Scheduled',
+                                    'Completed',
+                                    'Absent'
+                                )
+                        )) AS is_active,
 
-            command.Parameters.AddWithValue(
-                "@instructorId", instructor.InstructorId);
+                        (s.status = 'Active'
+                        AND EXISTS (
+                            SELECT 1
+                            FROM enrollments e
+                            INNER JOIN bookings b
+                                ON b.enrollment_id =
+                                   e.enrollment_id
+                            WHERE e.student_id = s.student_id
+                                AND e.status = 'Active'
+                                AND b.instructor_id = @instructorId
+                                AND b.status = 'Scheduled'
+                                AND (
+                                    b.booking_date > CURRENT_DATE()
+                                    OR (
+                                        b.booking_date = CURRENT_DATE()
+                                        AND b.start_time > CURRENT_TIME()
+                                    )
+                                )
+                        )) AS is_upcoming
 
-            using (var reader = command.ExecuteReader())
-            {
-                while (reader.Read())
-                {
-                    students.Add(new Student
-                    {
-                        StudentId =
-                            reader.GetInt32("student_id"),
+                    FROM students s
 
-                        FullName =
-                            reader.GetString("full_name"),
-
-                        Phone =
-                            reader.GetString("phone"),
-
-                        Status =
-                            reader.GetString("status")
-                    });
-                }
-            }
-        }
-    }
-
-    return students;
-}
-
-        public int GetMyUpcomingStudentCount()
-        {
-            InstructorUser instructor =
-                Session.CurrentUser as InstructorUser;
-
-            if (instructor == null ||
-                instructor.GetRole() != "Instructor" ||
-                instructor.UserId <= 0 ||
-                instructor.InstructorId <= 0)
-            {
-                throw new UnauthorizedAccessException(
-                    "Access denied.");
-            }
-
-            using (var connection = db.GetConnection())
-            {
-                connection.Open();
-
-                const string authorizationSql = @"
-            SELECT COUNT(*)
-            FROM users u
-            INNER JOIN instructors i
-                ON i.instructor_id = u.instructor_id
-            WHERE u.user_id = @userId
-                AND u.instructor_id = @instructorId
-                AND u.role = 'Instructor'
-                AND u.status = 'Active'
-                AND i.status = 'Active'";
-
-        using (var authorizationCommand =
-            new MySqlCommand(authorizationSql, connection))
-        {
-            authorizationCommand.Parameters.AddWithValue(
-                "@userId", instructor.UserId);
-
-            authorizationCommand.Parameters.AddWithValue(
-                "@instructorId", instructor.InstructorId);
-
-            if (Convert.ToInt32(
-                authorizationCommand.ExecuteScalar()) != 1)
-            {
-                throw new UnauthorizedAccessException(
-                    "Access denied. An active linked instructor account is required.");
-            }
-        }
-
-        const string sql = @"
-            SELECT COUNT(DISTINCT s.student_id)
-            FROM students s
-            INNER JOIN enrollments e
-                ON s.student_id = e.student_id
-            INNER JOIN bookings b
-                ON e.enrollment_id = b.enrollment_id
-            INNER JOIN users u
-                ON b.instructor_id = u.instructor_id
-            INNER JOIN instructors i
-                ON i.instructor_id = u.instructor_id
-            WHERE u.user_id = @userId
-                AND u.instructor_id = @instructorId
-                AND u.role = 'Instructor'
-                AND u.status = 'Active'
-                AND i.status = 'Active'
-                AND s.status = 'Active'
-                AND e.status = 'Active'
-                AND b.status = 'Scheduled'
-                AND (
-                    b.booking_date > CURRENT_DATE()
-                    OR (
-                        b.booking_date = CURRENT_DATE()
-                        AND b.start_time > CURRENT_TIME()
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM enrollments e
+                        INNER JOIN bookings b
+                            ON b.enrollment_id = e.enrollment_id
+                        WHERE e.student_id = s.student_id
+                            AND b.instructor_id = @instructorId
+                            AND b.status IN (
+                                'Scheduled',
+                                'Completed',
+                                'Absent'
+                            )
                     )
-                )";
 
-        using (var command =
-            new MySqlCommand(sql, connection))
+                    ORDER BY s.full_name, s.student_id";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                {
+                    command.Transaction = transaction;
+
+                    command.Parameters.AddWithValue(
+                        "@instructorId", instructorId);
+
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            students.Add(new Student
+                            {
+                                StudentId =
+                                    reader.GetInt32("student_id"),
+
+                                FullName =
+                                    reader.GetString("full_name"),
+
+                                Phone =
+                                    reader["phone"] == DBNull.Value
+                                    ? string.Empty
+                                    : reader.GetString("phone"),
+
+                                Status =
+                                    reader.GetString("status")
+                            });
+
+                            if (Convert.ToInt32(
+                                reader["is_active"]) == 1)
+                            {
+                                activeCount++;
+                            }
+
+                            if (Convert.ToInt32(
+                                reader["is_upcoming"]) == 1)
+                            {
+                                upcomingCount++;
+                            }
+                        }
+                    }
+                }
+
+                transaction.Commit();
+            }
+            catch
+            {
+                try
+                {
+                    transaction.Rollback();
+                }
+                catch
+                {
+                    // Preserve the original exception.
+                }
+
+                throw;
+            }
+        }
+
+        // Revalidate using current database records.
+        EnsureActiveInstructor(
+            connection,
+            null,
+            instructor);
+
+        if (!object.ReferenceEquals(
+                Session.CurrentUser, instructor) ||
+            instructor.UserId != userId ||
+            instructor.InstructorId != instructorId)
         {
-            command.Parameters.AddWithValue(
-                "@userId", instructor.UserId);
+            throw new UnauthorizedAccessException(
+                "Instructor session has changed.");
+        }
 
-            command.Parameters.AddWithValue(
-                "@instructorId", instructor.InstructorId);
+        const string assignmentCheckSql = @"
+    SELECT DISTINCT e.student_id
+    FROM enrollments e
+    INNER JOIN bookings b
+        ON b.enrollment_id = e.enrollment_id
+    WHERE b.instructor_id = @instructorId
+        AND b.status IN (
+            'Scheduled',
+            'Completed',
+            'Absent'
+        )";
 
-            return Convert.ToInt32(
-                command.ExecuteScalar());
+HashSet<int> authorizedStudentIds =
+    new HashSet<int>();
+
+using (var command =
+    new MySqlCommand(
+        assignmentCheckSql, connection))
+{
+    command.Parameters.AddWithValue(
+        "@instructorId", instructorId);
+
+    using (var reader = command.ExecuteReader())
+    {
+        while (reader.Read())
+        {
+            authorizedStudentIds.Add(
+                reader.GetInt32("student_id"));
         }
     }
 }
 
+foreach (Student student in students)
+{
+    if (!authorizedStudentIds.Contains(
+        student.StudentId))
+    {
+        throw new UnauthorizedAccessException(
+            "Student assignment permissions have changed.");
+    }
+}
+
+EnsureActiveInstructor(
+    connection, null, instructor);
+
+if (!object.ReferenceEquals(
+        Session.CurrentUser, instructor) ||
+    instructor.UserId != userId ||
+    instructor.InstructorId != instructorId)
+{
+    throw new UnauthorizedAccessException(
+        "Instructor session has changed.");
+}
+
+        return new AssignedStudentsSnapshot(
+            students,
+            activeCount,
+            upcomingCount);
+    }
+}
+
+public List<Student> GetMyAssignedStudents()
+{
+    return GetMyStudentsSnapshot().Students;
+}
+
+public int GetMyUpcomingStudentCount()
+{
+    return GetMyStudentsSnapshot().UpcomingCount;
+}
         public List<Student> GetAllStudents()
         {
             EnsurePermission();

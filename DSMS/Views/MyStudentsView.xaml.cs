@@ -20,11 +20,21 @@ namespace DSMS.Views
             new List<Student>();
 
         private bool dataAvailable;
+        private readonly System.Windows.Threading.DispatcherTimer
+        authorizationTimer =
+        new System.Windows.Threading.DispatcherTimer();
         private int upcomingStudentCount;
+        private int activeStudentCount;
 
         public MyStudentsView()
         {
             InitializeComponent();
+
+            authorizationTimer.Interval =
+                TimeSpan.FromSeconds(5);
+
+            authorizationTimer.Tick +=
+                AuthorizationTimer_Tick;
         }
 
         private bool CanViewStudents()
@@ -34,18 +44,29 @@ namespace DSMS.Views
         }
 
         private void UserControl_Loaded(
-            object sender,
-            RoutedEventArgs e)
+    object sender,
+    RoutedEventArgs e)
         {
             if (DesignerProperties.GetIsInDesignMode(this))
+            {
                 return;
+            }
+
+            authorizationTimer.Stop();
 
             LoadAssignedStudents();
+
+            if (dataAvailable && IsLoaded)
+            {
+                authorizationTimer.Start();
+            }
         }
 
         private void ResetStudentData()
         {
             dataAvailable = false;
+
+            activeStudentCount = 0;
             upcomingStudentCount = 0;
 
             students.Clear();
@@ -74,10 +95,14 @@ namespace DSMS.Views
                 txtNotice.Text =
                     "Loading assigned students...";
 
-                students =
-                    studentService.GetMyAssignedStudents();
-                upcomingStudentCount =
-                    studentService.GetMyUpcomingStudentCount();
+                StudentService.AssignedStudentsSnapshot snapshot =
+                studentService.GetMyStudentsSnapshot();
+
+                students = snapshot.Students;
+
+                activeStudentCount = snapshot.ActiveCount;
+
+                upcomingStudentCount = snapshot.UpcomingCount;
 
                 dataAvailable = true;
 
@@ -130,26 +155,25 @@ namespace DSMS.Views
         }
 
         private void UpdateSummaryCards()
-        {
-            if (!dataAvailable)
-            {
-                txtTotal.Text = "-";
-                txtActive.Text = "-";
-                txtUpcoming.Text = "-";
+{
+    if (!dataAvailable)
+    {
+        txtTotal.Text = "-";
+        txtActive.Text = "-";
+        txtUpcoming.Text = "-";
 
-                return;
-            }
+        return;
+    }
 
-            txtTotal.Text =
-                students.Count.ToString();
+    txtTotal.Text =
+        students.Count.ToString();
 
-            txtActive.Text =
-                students.Count(s =>
-                    s.Status == "Active").ToString();
+    txtActive.Text =
+        activeStudentCount.ToString();
 
-            txtUpcoming.Text =
-                upcomingStudentCount.ToString();
-        }
+    txtUpcoming.Text =
+        upcomingStudentCount.ToString();
+}
 
         private void FilterStudents()
         {
@@ -177,19 +201,67 @@ namespace DSMS.Views
             object sender,
             TextChangedEventArgs e)
         {
-            if (!dataAvailable)
+            if (!IsLoaded || !dataAvailable)
+            {
                 return;
+            }
 
-            FilterStudents();
-        }
-
-        private void Refresh_Click(
-            object sender,
-            RoutedEventArgs e)
-        {
             LoadAssignedStudents();
         }
 
+        private void AuthorizationTimer_Tick(
+    object sender,
+    EventArgs e)
+        {
+            if (!IsLoaded)
+            {
+                authorizationTimer.Stop();
+                ResetStudentData();
+                return;
+            }
+
+            if (!CanViewStudents())
+            {
+                authorizationTimer.Stop();
+                ResetStudentData();
+
+                PageContent.Visibility =
+                    Visibility.Collapsed;
+
+                return;
+            }
+
+            if (!dataAvailable)
+            {
+                authorizationTimer.Stop();
+                return;
+            }
+
+            LoadAssignedStudents();
+        }
+
+        private void Refresh_Click(
+    object sender,
+    RoutedEventArgs e)
+        {
+            authorizationTimer.Stop();
+
+            LoadAssignedStudents();
+
+            if (dataAvailable && IsLoaded)
+            {
+                authorizationTimer.Start();
+            }
+        }
+
+    private void UserControl_Unloaded(
+    object sender,
+    RoutedEventArgs e)
+        {
+            authorizationTimer.Stop();
+
+            ResetStudentData();
+        }
         private static void LogStudentFailure(
             string operation,
             Exception ex)
