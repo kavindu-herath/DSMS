@@ -4,6 +4,7 @@ using DSMS.Helpers;
 using DSMS.Models;
 using MySql.Data.MySqlClient;
 using System.Collections.Generic;
+using System.Data;
 
 namespace DSMS.Services
 {
@@ -377,6 +378,432 @@ namespace DSMS.Services
             return data;
         }
 
+        // Get Payment Statistics
+
+        public DashboardData GetPaymentStatistics()
+        {
+            if (Session.CurrentUser == null)
+            {
+                throw new UnauthorizedAccessException(
+                    "Please log in first.");
+            }
+
+            string role =
+                Session.CurrentUser.GetRole();
+
+            if (role != "Admin" &&
+                role != "Receptionist")
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            DashboardData data = new DashboardData();
+
+            DateTime today = DateTime.Today;
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string query = @"
+                    SELECT
+
+                        COUNT(CASE
+                            WHEN balances.outstanding > 0
+                            THEN 1 END)
+                            AS pending_payments,
+
+                        COUNT(CASE
+                            WHEN balances.outstanding = 0
+                            THEN 1 END)
+                            AS fully_paid,
+
+                        COALESCE(
+                            SUM(balances.outstanding), 0)
+                            AS outstanding_amount,
+
+                        (
+                            SELECT COALESCE(SUM(amount), 0)
+                            FROM payments
+                            WHERE payment_date = @today
+                        ) AS today_collections
+
+                    FROM
+                    (
+                        SELECT
+                            e.enrollment_id,
+
+                            GREATEST(
+                                e.final_fee -
+                                COALESCE(p.total_paid, 0),
+                                0
+                            ) AS outstanding
+
+                        FROM enrollments e
+
+                        LEFT JOIN
+                        (
+                            SELECT
+                                enrollment_id,
+                                SUM(amount) AS total_paid
+
+                            FROM payments
+
+                            GROUP BY enrollment_id
+
+                        ) p
+                            ON e.enrollment_id =
+                               p.enrollment_id
+
+                        WHERE e.status = 'Active'
+
+                    ) balances";
+
+                using (var command =
+                    new MySqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@today", today);
+
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        if (reader.Read())
+                        {
+                            data.PendingPayments =
+                                reader.GetInt32(
+                                    "pending_payments");
+
+                            data.FullyPaidEnrollments =
+                                reader.GetInt32(
+                                    "fully_paid");
+
+                            data.OutstandingAmount =
+                                reader.GetDecimal(
+                                    "outstanding_amount");
+
+                            data.TodayCollections =
+                                reader.GetDecimal(
+                                    "today_collections");
+                        }
+                    }
+                }
+            }
+
+            return data;
+        }
+
+        // Get Instructor Dashboard Statistics
+
+        public DashboardData GetMyInstructorStatistics()
+        {
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            if (instructor == null ||
+                instructor.GetRole() != "Instructor" ||
+                instructor.InstructorId <= 0)
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            DashboardData data = new DashboardData();
+
+            DateTime today = DateTime.Today;
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                using (var transaction =
+                    connection.BeginTransaction(
+                        IsolationLevel.RepeatableRead))
+                {
+                    // Validate active instructor account
+
+                    string accessSql = @"
+                        SELECT COUNT(*)
+                        FROM users u
+
+                        INNER JOIN instructors i
+                            ON u.instructor_id =
+                               i.instructor_id
+
+                        WHERE u.user_id = @userId
+                          AND u.instructor_id = @instructorId
+                          AND u.role = 'Instructor'
+                          AND u.status = 'Active'
+                          AND i.status = 'Active'";
+
+                    using (var command =
+                        new MySqlCommand(
+                            accessSql,
+                            connection,
+                            transaction))
+                    {
+                        command.Parameters.AddWithValue(
+                            "@userId", instructor.UserId);
+
+                        command.Parameters.AddWithValue(
+                            "@instructorId",
+                            instructor.InstructorId);
+
+                        if (Convert.ToInt32(
+                            command.ExecuteScalar()) != 1)
+                        {
+                            throw new UnauthorizedAccessException(
+                                "Inactive or invalid instructor account.");
+                        }
+                    }
+
+                    // Instructor summary statistics
+
+                    string statisticsSql = @"
+                        SELECT
+
+                            COUNT(DISTINCT CASE
+                                WHEN e.status = 'Active'
+                                 AND s.status = 'Active'
+                                 AND b.status IN
+                                    ('Scheduled',
+                                     'Completed',
+                                     'Absent')
+                                THEN e.student_id
+                            END) AS my_students,
+
+                            COUNT(CASE
+                                WHEN b.status = 'Completed'
+                                THEN 1 END)
+                                AS my_completed_lessons
+
+                        FROM bookings b
+
+                        INNER JOIN enrollments e
+                            ON b.enrollment_id =
+                               e.enrollment_id
+
+                        INNER JOIN students s
+                            ON e.student_id = s.student_id
+
+                        WHERE b.instructor_id =
+                              @instructorId";
+
+                    using (var command =
+                        new MySqlCommand(
+                            statisticsSql,
+                            connection,
+                            transaction))
+                    {
+                        command.Parameters.AddWithValue(
+                            "@instructorId",
+                            instructor.InstructorId);
+
+                        using (var reader =
+                            command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                data.MyStudents =
+                                    reader.GetInt32(
+                                        "my_students");
+
+                                data.MyCompletedLessons =
+                                    reader.GetInt32(
+                                        "my_completed_lessons");
+                            }
+                        }
+                    }
+
+                    // Instructor's Today's Schedule
+
+                    string scheduleSql = @"
+                        SELECT
+                            b.booking_id,
+                            b.enrollment_id,
+                            b.instructor_id,
+                            b.vehicle_id,
+                            b.lesson_type,
+                            b.booking_date,
+                            b.start_time,
+                            b.end_time,
+                            b.status,
+
+                            s.full_name AS student_name,
+
+                            i.full_name AS instructor_name,
+
+                            v.registration_number
+
+                        FROM bookings b
+
+                        INNER JOIN enrollments e
+                            ON b.enrollment_id =
+                               e.enrollment_id
+
+                        INNER JOIN students s
+                            ON e.student_id =
+                               s.student_id
+
+                        INNER JOIN instructors i
+                            ON b.instructor_id =
+                               i.instructor_id
+
+                        LEFT JOIN vehicles v
+                            ON b.vehicle_id =
+                               v.vehicle_id
+
+                        WHERE b.instructor_id =
+                              @instructorId
+
+                          AND b.booking_date = @today
+
+                        ORDER BY
+                            b.start_time,
+                            b.booking_id";
+
+                    using (var command =
+                        new MySqlCommand(
+                            scheduleSql,
+                            connection,
+                            transaction))
+                    {
+                        command.Parameters.AddWithValue(
+                            "@instructorId",
+                            instructor.InstructorId);
+
+                        command.Parameters.AddWithValue(
+                            "@today", today);
+
+                        using (var reader =
+                            command.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                Booking booking = new Booking
+                                {
+                                    BookingId =
+                                        reader.GetInt32(
+                                            "booking_id"),
+
+                                    EnrollmentId =
+                                        reader.GetInt32(
+                                            "enrollment_id"),
+
+                                    InstructorId =
+                                        reader.GetInt32(
+                                            "instructor_id"),
+
+                                    VehicleId =
+                                        reader["vehicle_id"]
+                                            == DBNull.Value
+                                        ? (int?)null
+                                        : reader.GetInt32(
+                                            "vehicle_id"),
+
+                                    StudentName =
+                                        reader.GetString(
+                                            "student_name"),
+
+                                    InstructorName =
+                                        reader.GetString(
+                                            "instructor_name"),
+
+                                    RegistrationNumber =
+                                        reader["registration_number"]
+                                            == DBNull.Value
+                                        ? null
+                                        : reader.GetString(
+                                            "registration_number"),
+
+                                    LessonType =
+                                        reader.GetString(
+                                            "lesson_type"),
+
+                                    BookingDate =
+                                        reader.GetDateTime(
+                                            "booking_date"),
+
+                                    StartTime =
+                                        (TimeSpan)
+                                        reader["start_time"],
+
+                                    EndTime =
+                                        (TimeSpan)
+                                        reader["end_time"],
+
+                                    Status =
+                                        reader.GetString(
+                                            "status")
+                                };
+
+                                data.TodaySchedule.Add(booking);
+
+                                switch (booking.Status)
+                                {
+                                    case "Scheduled":
+                                        data.ScheduledLessons++;
+                                        break;
+
+                                    case "Completed":
+                                        data.CompletedLessons++;
+                                        break;
+
+                                    case "Absent":
+                                        data.AbsentLessons++;
+                                        break;
+
+                                    case "Cancelled":
+                                        data.CancelledLessons++;
+                                        break;
+                                }
+                            }
+                        }
+                    }
+
+                    data.TodayLessons =
+                        data.ScheduledLessons +
+                        data.CompletedLessons +
+                        data.AbsentLessons;
+
+                    transaction.Commit();
+                }
+
+                // Recheck account access after the snapshot.
+
+                const string recheckSql = @"
+                    SELECT COUNT(*)
+                    FROM users u
+                    INNER JOIN instructors i
+                        ON i.instructor_id = u.instructor_id
+                    WHERE u.user_id = @userId
+                      AND u.instructor_id = @instructorId
+                      AND u.role = 'Instructor'
+                      AND u.status = 'Active'
+                      AND i.status = 'Active'";
+
+                using (var command =
+                    new MySqlCommand(recheckSql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@userId", instructor.UserId);
+
+                    command.Parameters.AddWithValue(
+                        "@instructorId", instructor.InstructorId);
+
+                    if (Convert.ToInt32(command.ExecuteScalar()) != 1 ||
+                        !object.ReferenceEquals(
+                            Session.CurrentUser, instructor))
+                    {
+                        throw new UnauthorizedAccessException(
+                            "Instructor access has changed.");
+                    }
+                }
+            }
+
+            return data;
+        }
 
     }
 }
