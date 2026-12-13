@@ -112,6 +112,7 @@
     <Compile Include="Models\Package.cs" />
     <Compile Include="Models\Enrollment.cs" />
     <Compile Include="Models\Payment.cs" />
+    <Compile Include="Models\TrainingProgress.cs" />
     <Compile Include="Models\UserAccount.cs" />
     <Compile Include="Models\Vehicle.cs" />
     <Compile Include="Services\BookingService.cs" />
@@ -121,6 +122,7 @@
     <Compile Include="Services\PackageService.cs" />
     <Compile Include="Services\EnrollmentService.cs" />
     <Compile Include="Services\PaymentService.cs" />
+    <Compile Include="Services\TrainingProgressService.cs" />
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Services\VehicleService.cs" />
     <Compile Include="Views\BookingsView.xaml.cs">
@@ -128,6 +130,9 @@
     </Compile>
     <Compile Include="Views\DashboardView.xaml.cs">
       <DependentUpon>DashboardView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\ExaminationsView.xaml.cs">
+      <DependentUpon>ExaminationsView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\InstructorsView.xaml.cs">
       <DependentUpon>InstructorsView.xaml</DependentUpon>
@@ -147,7 +152,7 @@
     <Compile Include="Views\PackagesView.xaml.cs">
       <DependentUpon>PackagesView.xaml</DependentUpon>
     </Compile>
-      <Compile Include="Views\PaymentsView.xaml.cs">
+    <Compile Include="Views\PaymentsView.xaml.cs">
       <DependentUpon>PaymentsView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\EnrollmentsView.xaml.cs">
@@ -155,6 +160,9 @@
     </Compile>
     <Compile Include="Views\StudentsView.xaml.cs">
       <DependentUpon>StudentsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\TrainingProgressView.xaml.cs">
+      <DependentUpon>TrainingProgressView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\UsersView.xaml.cs">
       <DependentUpon>UsersView.xaml</DependentUpon>
@@ -191,6 +199,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Views\ExaminationsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Views\InstructorsView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -216,7 +228,6 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\PackagesView.xaml">
-
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -225,6 +236,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\StudentsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\TrainingProgressView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

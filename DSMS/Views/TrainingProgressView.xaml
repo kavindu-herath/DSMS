@@ -1,0 +1,184 @@
+﻿<UserControl x:Class="DSMS.Views.TrainingProgressView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="Segoe UI"
+    Background="White"
+    Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <Style x:Key="SummaryCard" TargetType="Border">
+            <Setter Property="Background" Value="#F1F2F4"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="15"/>
+            <Setter Property="Margin" Value="5"/>
+        </Style>
+        <Style x:Key="CardValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="30"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#25282C"/>
+            <Setter Property="Margin" Value="0,8,0,0"/>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#F1F2F4"/>
+            <Setter Property="Padding" Value="10,12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="MinHeight" Value="45"/>
+            <Setter Property="Background" Value="White"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FFF9DF"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#FFF0B5"/>
+                    <Setter Property="Foreground" Value="#25282C"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="PageContent" Margin="0,0,8,15" Visibility="Collapsed">
+            <!-- Page Heading -->
+            <TextBlock Text="Training Progress" FontSize="27" FontWeight="Bold" Foreground="#25282C"/>
+            <TextBlock Text="Monitor student attendance, lesson completion and driving performance."
+                       FontSize="13" Foreground="#71717A" TextWrapping="Wrap" Margin="0,5,0,20"/>
+
+            <Button x:Name="btnRefresh" Content="Refresh / Retry"
+                    Background="#FACC15" Foreground="#25282C" FontWeight="SemiBold"
+                    Height="36" Width="140" Margin="0,0,0,15" HorizontalAlignment="Right"
+                    BorderThickness="0" Cursor="Hand"/>
+
+            <!-- Summary Cards -->
+            <UniformGrid Columns="4" Margin="0,0,0,20">
+                <Border Style="{StaticResource SummaryCard}" Background="#FACC15">
+                    <StackPanel>
+                        <TextBlock Text="TOTAL LESSONS" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="txtTotalLessons" Text="—" Style="{StaticResource CardValue}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource SummaryCard}">
+                    <StackPanel>
+                        <TextBlock Text="COMPLETED" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="txtCompletedLessons" Text="—" Style="{StaticResource CardValue}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource SummaryCard}">
+                    <StackPanel>
+                        <TextBlock Text="REMAINING" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="txtRemainingLessons" Text="—" Style="{StaticResource CardValue}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource SummaryCard}">
+                    <StackPanel>
+                        <TextBlock Text="PROGRESS" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="txtProgress" Text="—" Style="{StaticResource CardValue}"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Student Selection -->
+            <Border Background="#F1F2F4" CornerRadius="12" Padding="15" Margin="0,0,0,20">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                        <TextBlock Text="Select Student" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                        <ComboBox x:Name="cmbStudent" Height="36" IsEnabled="False"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                        <TextBlock Text="Course Enrollment" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                        <ComboBox x:Name="cmbEnrollment" Height="36" IsEnabled="False"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Theory and Practical Progress -->
+            <TextBlock Text="Lesson Progress" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,12"/>
+            <Border Background="#F1F2F4" CornerRadius="12" Padding="20" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Text="Theory Lessons" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="txtTheoryProgress" Text="—" Margin="0,5,0,8"/>
+                    <ProgressBar x:Name="pbTheory" Height="12" Maximum="100" Value="0" Foreground="#FACC15"/>
+                    <TextBlock Text="Practical Lessons" FontWeight="SemiBold" Margin="0,20,0,0"/>
+                    <TextBlock x:Name="txtPracticalProgress" Text="—" Margin="0,5,0,8"/>
+                    <ProgressBar x:Name="pbPractical" Height="12" Maximum="100" Value="0" Foreground="#FACC15"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Lesson History -->
+            <TextBlock Text="Lesson History" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,12"/>
+            <Border x:Name="HistoryFilters" Background="#F1F2F4" CornerRadius="12" Padding="15"
+                    Margin="0,0,0,15" IsEnabled="False">
+                <StackPanel>
+                    <UniformGrid Columns="3">
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Search Lessons" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                            <TextBox x:Name="txtHistorySearch" Height="36" Padding="8" VerticalContentAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Margin="5,0">
+                            <TextBlock Text="Lesson Type" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                            <ComboBox x:Name="cmbLessonType" Height="36" SelectedIndex="0">
+                                <ComboBoxItem Content="All Types"/>
+                                <ComboBoxItem Content="Theory"/>
+                                <ComboBoxItem Content="Practical"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Margin="10,0,0,0">
+                            <TextBlock Text="Attendance Status" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                            <ComboBox x:Name="cmbAttendanceStatus" Height="36" SelectedIndex="0">
+                                <ComboBoxItem Content="All Statuses"/>
+                                <ComboBoxItem Content="Scheduled"/>
+                                <ComboBoxItem Content="Completed"/>
+                                <ComboBoxItem Content="Absent"/>
+                                <ComboBoxItem Content="Cancelled"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </UniformGrid>
+                    <Grid Margin="0,15,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Lesson Date" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                            <DatePicker x:Name="dpHistoryDate" Height="36"/>
+                        </StackPanel>
+                        <TextBlock x:Name="txtHistoryCount" Grid.Column="1" Text="—" VerticalAlignment="Bottom"
+                                   HorizontalAlignment="Center" Foreground="#71717A" Margin="10"/>
+                        <Button x:Name="btnClearFilters" Grid.Column="2" Content="Clear Filters" Background="#FACC15"
+                                Foreground="#25282C" FontWeight="SemiBold" Height="36" Width="120"
+                                BorderThickness="0" Cursor="Hand" VerticalAlignment="Bottom"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="10" Padding="5">
+                <DataGrid x:Name="dgLessonHistory" AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserAddRows="False" CanUserDeleteRows="False" GridLinesVisibility="None"
+                          Background="White" BorderThickness="0" Height="300">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Date" Binding="{Binding DateLabel}" Width="*"/>
+                        <DataGridTextColumn Header="Lesson Type" Binding="{Binding LessonType}" Width="*"/>
+                        <DataGridTextColumn Header="Instructor" Binding="{Binding InstructorName}" Width="1.3*"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*"/>
+                        <DataGridTextColumn Header="Skill Rating" Binding="{Binding SkillRating}" Width="*"/>
+                        <DataGridTextColumn Header="Feedback" Binding="{Binding Feedback}" Width="2*"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- Information Message -->
+            <Border Background="#FFF9DF" CornerRadius="10" Padding="15" Margin="0,15,0,0">
+                <TextBlock x:Name="txtNotice" Text="Select Refresh / Retry to load training progress."
+                           Foreground="#775B12" TextWrapping="Wrap"/>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -3,6 +3,7 @@ using DSMS.Database;
 using DSMS.Helpers;
 using DSMS.Models;
 using MySql.Data.MySqlClient;
+using System.Collections.Generic;
 
 namespace DSMS.Services
 {
@@ -65,5 +66,317 @@ namespace DSMS.Services
 
             return data;
         }
+
+        // Get Instructor Statistics
+
+        public DashboardData GetInstructorStatistics()
+        {
+            if (Session.CurrentUser == null)
+            {
+                throw new UnauthorizedAccessException(
+                    "Please log in first.");
+            }
+
+            if (Session.CurrentUser.GetRole() != "Admin")
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            DashboardData data = new DashboardData();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string query = @"
+                    SELECT
+                        COUNT(*) AS total_instructors,
+
+                        COUNT(CASE
+                            WHEN status = 'Active'
+                            THEN 1 END)
+                            AS active_instructors,
+
+                        COUNT(CASE
+                            WHEN status = 'Inactive'
+                            THEN 1 END)
+                            AS inactive_instructors
+
+                    FROM instructors";
+
+                using (var command =
+                    new MySqlCommand(query, connection))
+                {
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        if (reader.Read())
+                        {
+                            data.TotalInstructors =
+                                reader.GetInt32(
+                                    "total_instructors");
+
+                            data.ActiveInstructors =
+                                reader.GetInt32(
+                                    "active_instructors");
+
+                            data.InactiveInstructors =
+                                reader.GetInt32(
+                                    "inactive_instructors");
+                        }
+                    }
+                }
+            }
+
+            return data;
+        }
+
+        // Get Vehicle Statistics
+
+        public DashboardData GetVehicleStatistics()
+        {
+            if (Session.CurrentUser == null)
+            {
+                throw new UnauthorizedAccessException(
+                    "Please log in first.");
+            }
+
+            if (Session.CurrentUser.GetRole() != "Admin")
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            DashboardData data = new DashboardData();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string query = @"
+                    SELECT
+                        COUNT(*) AS total_vehicles,
+
+                        COUNT(CASE
+                            WHEN status = 'Available'
+                            THEN 1 END)
+                            AS available_vehicles,
+
+                        COUNT(CASE
+                            WHEN status = 'Maintenance'
+                            THEN 1 END)
+                            AS maintenance_vehicles,
+
+                        COUNT(CASE
+                            WHEN status = 'Inactive'
+                            THEN 1 END)
+                            AS inactive_vehicles
+
+                    FROM vehicles";
+
+                using (var command =
+                    new MySqlCommand(query, connection))
+                {
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        if (reader.Read())
+                        {
+                            data.TotalVehicles =
+                                reader.GetInt32(
+                                    "total_vehicles");
+
+                            data.AvailableVehicles =
+                                reader.GetInt32(
+                                    "available_vehicles");
+
+                            data.MaintenanceVehicles =
+                                reader.GetInt32(
+                                    "maintenance_vehicles");
+
+                            data.InactiveVehicles =
+                                reader.GetInt32(
+                                    "inactive_vehicles");
+                        }
+                    }
+                }
+            }
+
+            return data;
+        }
+
+        // Get Today's Lesson Statistics and Schedule
+
+        public DashboardData GetTodayLessonStatistics()
+        {
+            if (Session.CurrentUser == null)
+            {
+                throw new UnauthorizedAccessException(
+                    "Please log in first.");
+            }
+
+            string role =
+                Session.CurrentUser.GetRole();
+
+            if (role != "Admin" &&
+                role != "Receptionist")
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            DashboardData data = new DashboardData();
+
+            DateTime today = DateTime.Today;
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string query = @"
+                    SELECT
+                        b.booking_id,
+                        b.enrollment_id,
+                        b.instructor_id,
+                        b.vehicle_id,
+                        b.lesson_type,
+                        b.booking_date,
+                        b.start_time,
+                        b.end_time,
+                        b.status,
+
+                        s.full_name AS student_name,
+
+                        i.full_name AS instructor_name,
+
+                        v.registration_number
+
+                    FROM bookings b
+
+                    INNER JOIN enrollments e
+                        ON b.enrollment_id =
+                           e.enrollment_id
+
+                    INNER JOIN students s
+                        ON e.student_id =
+                           s.student_id
+
+                    INNER JOIN instructors i
+                        ON b.instructor_id =
+                           i.instructor_id
+
+                    LEFT JOIN vehicles v
+                        ON b.vehicle_id =
+                           v.vehicle_id
+
+                    WHERE b.booking_date = @today
+
+                    ORDER BY
+                        b.start_time,
+                        b.booking_id";
+
+                using (var command =
+                    new MySqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@today", today);
+
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            Booking booking = new Booking
+                            {
+                                BookingId =
+                                    reader.GetInt32(
+                                        "booking_id"),
+
+                                EnrollmentId =
+                                    reader.GetInt32(
+                                        "enrollment_id"),
+
+                                InstructorId =
+                                    reader.GetInt32(
+                                        "instructor_id"),
+
+                                VehicleId =
+                                    reader["vehicle_id"]
+                                        == DBNull.Value
+                                    ? (int?)null
+                                    : reader.GetInt32(
+                                        "vehicle_id"),
+
+                                StudentName =
+                                    reader.GetString(
+                                        "student_name"),
+
+                                InstructorName =
+                                    reader.GetString(
+                                        "instructor_name"),
+
+                                RegistrationNumber =
+                                    reader["registration_number"]
+                                        == DBNull.Value
+                                    ? null
+                                    : reader.GetString(
+                                        "registration_number"),
+
+                                LessonType =
+                                    reader.GetString(
+                                        "lesson_type"),
+
+                                BookingDate =
+                                    reader.GetDateTime(
+                                        "booking_date"),
+
+                                StartTime =
+                                    (TimeSpan)
+                                    reader["start_time"],
+
+                                EndTime =
+                                    (TimeSpan)
+                                    reader["end_time"],
+
+                                Status =
+                                    reader.GetString(
+                                        "status")
+                            };
+
+                            data.TodaySchedule.Add(booking);
+
+                            switch (booking.Status)
+                            {
+                                case "Scheduled":
+                                    data.ScheduledLessons++;
+                                    break;
+
+                                case "Completed":
+                                    data.CompletedLessons++;
+                                    break;
+
+                                case "Cancelled":
+                                    data.CancelledLessons++;
+                                    break;
+
+                                case "Absent":
+                                    data.AbsentLessons++;
+                                    break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            data.TodayLessons =
+                data.ScheduledLessons +
+                data.CompletedLessons +
+                data.AbsentLessons;
+
+            return data;
+        }
+
+
     }
 }
