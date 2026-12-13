@@ -50,6 +50,8 @@ namespace DSMS.Views
             LoadPaymentStatistics();
 
             LoadMyInstructorStatistics();
+
+            LoadExaminationStatistics();
         }
 
 
@@ -676,6 +678,130 @@ namespace DSMS.Views
                     "Dashboard",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
+            }
+        }
+
+        // Load Examination Dashboard Statistics
+
+        private void LoadExaminationStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Receptionist" &&
+                currentRole != "Instructor")
+            {
+                return;
+            }
+
+            value4.Text = "—";
+            card4.ToolTip = null;
+
+            User user = Session.CurrentUser;
+
+            if (user == null ||
+                user.GetRole() != currentRole)
+            {
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetExaminationStatistics();
+
+                if (!object.ReferenceEquals(
+                    Session.CurrentUser, user))
+                {
+                    throw new UnauthorizedAccessException(
+                        "Session access has changed.");
+                }
+
+                value4.Text =
+                    data.UpcomingExams.ToString("D2");
+
+                card4.ToolTip =
+                    "Upcoming examinations: " +
+                    data.UpcomingExams +
+
+                    "\nTheory examinations: " +
+                    data.UpcomingTheoryExams +
+
+                    "\nPractical examinations: " +
+                    data.UpcomingPracticalExams +
+
+                    "\nRemaining exams today: " +
+                    data.TodayExams;
+
+                if (currentRole == "Instructor")
+                {
+                    card4.ToolTip +=
+                        "\nAssigned enrollments only.";
+                }
+            }
+            catch (Exception ex)
+            {
+                value4.Text = "—";
+                card4.ToolTip = null;
+
+                System.Diagnostics.Debug.WriteLine(
+                    "[Dashboard Exams] " +
+                    ex.GetType().Name);
+
+                MessageBox.Show(
+                    ex is UnauthorizedAccessException
+                    ? "Examination statistics access denied."
+                    : "Unable to load examination statistics. " +
+                      "Check the database connection.",
+
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
+            if (currentRole == "Receptionist")
+            {
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Lessons: " +
+                    (value2.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Payments: " +
+                    (value3.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Exams: " +
+                    (value4.Text == "—"
+                        ? "unavailable" : "live");
+            }
+            else
+            {
+                txtDataStatus.Text =
+                    "My Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Lessons: " +
+                    (value2.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Completed: " +
+                    (value3.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Exams: " +
+                    (value4.Text == "—"
+                        ? "unavailable" : "live");
             }
         }
 
