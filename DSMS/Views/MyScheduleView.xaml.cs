@@ -669,7 +669,7 @@ private bool scheduleRefreshRequired;
                 return;
             }
 
-            DateTime now = DateTime.Now;
+            DateTime now = new BookingService().GetSriLankaDatabaseTime();
             DateTime today = now.Date;
 
             txtToday.Text =

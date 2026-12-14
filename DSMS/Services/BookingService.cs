@@ -1755,6 +1755,29 @@ namespace DSMS.Services
             });
         }
 
+
+        public DateTime GetSriLankaDatabaseTime()
+        {
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                const string sql = @"
+                    SELECT DATE_ADD(
+                        UTC_TIMESTAMP(),
+                        INTERVAL 330 MINUTE
+                    )";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                {
+                    return Convert.ToDateTime(
+                        command.ExecuteScalar());
+                }
+            }
+        }
+
+
         public List<Booking> GetMyAssignedBookings()
         {
             InstructorUser instructor =
