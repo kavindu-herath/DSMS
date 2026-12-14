@@ -1,0 +1,70 @@
+﻿<UserControl x:Class="DSMS.Views.ReportsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI" Background="White" Loaded="UserControl_Loaded">
+    <UserControl.Resources>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Background" Value="#FACC15"/>
+            <Setter Property="Foreground" Value="#25282C"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="15,0"/>
+            <Setter Property="Margin" Value="5"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#F1F2F4"/>
+            <Setter Property="Padding" Value="10,12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,10,18">
+            <TextBlock Text="Reports Management" FontSize="27" FontWeight="Bold" Foreground="#25282C"/>
+            <TextBlock Text="Generate operational and financial reports from actual driving school records." Foreground="#71717A" Margin="0,5,0,18" TextWrapping="Wrap"/>
+            <Border Background="#F1F2F4" CornerRadius="12" Padding="15" Margin="0,0,0,16">
+                <StackPanel x:Name="FilterPanel" IsEnabled="False">
+                    <TextBlock Text="Report type" FontWeight="SemiBold"/>
+                    <ComboBox x:Name="cmbReport" Height="36" DisplayMemberPath="Title" Margin="0,6,0,8"/>
+                    <TextBlock x:Name="txtDefinition" Foreground="#52525B" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <WrapPanel>
+                        <Button x:Name="btnToday" Content="Today" Style="{StaticResource ActionButton}"/>
+                        <Button x:Name="btnWeek" Content="This week" Style="{StaticResource ActionButton}"/>
+                        <Button x:Name="btnMonth" Content="This month" Style="{StaticResource ActionButton}"/>
+                    </WrapPanel>
+                    <UniformGrid Columns="2" Margin="0,8,0,5">
+                        <StackPanel Margin="5">
+                            <TextBlock Text="From date" FontWeight="SemiBold"/>
+                            <DatePicker x:Name="dpFrom" Height="36" Margin="0,6,0,0"/>
+                        </StackPanel>
+                        <StackPanel Margin="5">
+                            <TextBlock Text="To date (inclusive)" FontWeight="SemiBold"/>
+                            <DatePicker x:Name="dpTo" Height="36" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </UniformGrid>
+                    <Button x:Name="btnGenerate" Content="Generate Report" Style="{StaticResource ActionButton}" HorizontalAlignment="Right"/>
+                </StackPanel>
+            </Border>
+            <Border Background="#FACC15" CornerRadius="12" Padding="15" Margin="0,0,0,15">
+                <StackPanel>
+                    <TextBlock Text="REPORT SUMMARY" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="txtSummary" Text="No report generated" FontSize="19" FontWeight="Bold" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="txtPeriod" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="Search generated rows (name, ID, status or other displayed value)" FontWeight="SemiBold"/>
+            <TextBox x:Name="txtSearch" IsEnabled="False" Height="36" Padding="8" Margin="0,6,0,12"/>
+            <Border BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="10" Padding="4">
+                <DataGrid x:Name="dgReport" Height="350" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" GridLinesVisibility="Horizontal" Background="White" HorizontalScrollBarVisibility="Auto"/>
+            </Border>
+            <WrapPanel Margin="0,12,0,0">
+                <Button x:Name="btnRefresh" Content="Refresh / Retry" Style="{StaticResource ActionButton}" IsEnabled="False"/>
+                <Button x:Name="btnExport" Content="Export CSV" Style="{StaticResource ActionButton}" IsEnabled="False"/>
+                <Button x:Name="btnPrint" Content="Print / Save as PDF" Style="{StaticResource ActionButton}" IsEnabled="False"/>
+            </WrapPanel>
+            <Border Background="#FFF9DF" CornerRadius="10" Padding="12" Margin="0,10,0,0">
+                <TextBlock x:Name="txtNotice" Text="Checking report access..." Foreground="#775B12" TextWrapping="Wrap"/>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
