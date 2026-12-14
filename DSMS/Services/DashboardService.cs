@@ -13,6 +13,22 @@ namespace DSMS.Services
         private readonly DatabaseConnection db =
             new DatabaseConnection();
 
+        private static DateTime GetSchoolDateTime(
+            MySqlConnection connection)
+        {
+            using (var command = new MySqlCommand(
+                @"SELECT DATE_ADD(
+            UTC_TIMESTAMP(6),
+            INTERVAL 330 MINUTE)",
+                connection))
+            {
+                return DateTime.SpecifyKind(
+                    Convert.ToDateTime(
+                        command.ExecuteScalar()),
+                    DateTimeKind.Unspecified);
+            }
+        }
+
         public DashboardData GetStudentStatistics()
         {
             if (Session.CurrentUser == null)
@@ -229,11 +245,12 @@ namespace DSMS.Services
 
             DashboardData data = new DashboardData();
 
-            DateTime today = DateTime.Today;
-
             using (var connection = db.GetConnection())
             {
                 connection.Open();
+
+                DateTime today =
+                    GetSchoolDateTime(connection).Date;
 
                 string query = @"
                     SELECT
@@ -511,11 +528,12 @@ namespace DSMS.Services
 
             DashboardData data = new DashboardData();
 
-            DateTime today = DateTime.Today;
-
             using (var connection = db.GetConnection())
             {
                 connection.Open();
+
+                DateTime today =
+                    GetSchoolDateTime(connection).Date;
 
                 using (var transaction =
                     connection.BeginTransaction(
@@ -871,23 +889,7 @@ namespace DSMS.Services
             {
                 connection.Open();
 
-                // Use authoritative Sri Lanka database time
-
-                DateTime now;
-
-                using (var timeCommand =
-                    new MySqlCommand(
-                        @"SELECT DATE_ADD(
-                            UTC_TIMESTAMP(6),
-                            INTERVAL 330 MINUTE)",
-                        connection))
-                {
-                    now = DateTime.SpecifyKind(
-                        Convert.ToDateTime(
-                            timeCommand.ExecuteScalar()),
-                        DateTimeKind.Unspecified);
-                }
-
+                DateTime now = GetSchoolDateTime(connection);
 
                 using (var command =
                     new MySqlCommand(
