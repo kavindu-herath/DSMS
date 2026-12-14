@@ -425,7 +425,7 @@ namespace DSMS.Views
             object sender,
             RoutedEventArgs e)
         {
-            Close();
+            Close(); 
         }
 
 

@@ -13,6 +13,22 @@ namespace DSMS.Services
         private readonly DatabaseConnection db =
             new DatabaseConnection();
 
+        private static DateTime GetSchoolDateTime(
+            MySqlConnection connection)
+        {
+            using (var command = new MySqlCommand(
+                @"SELECT DATE_ADD(
+            UTC_TIMESTAMP(6),
+            INTERVAL 330 MINUTE)",
+                connection))
+            {
+                return DateTime.SpecifyKind(
+                    Convert.ToDateTime(
+                        command.ExecuteScalar()),
+                    DateTimeKind.Unspecified);
+            }
+        }
+
         public DashboardData GetStudentStatistics()
         {
             if (Session.CurrentUser == null)
@@ -229,11 +245,12 @@ namespace DSMS.Services
 
             DashboardData data = new DashboardData();
 
-            DateTime today = DateTime.Today;
-
             using (var connection = db.GetConnection())
             {
                 connection.Open();
+
+                DateTime today =
+                    GetSchoolDateTime(connection).Date;
 
                 string query = @"
                     SELECT
@@ -511,11 +528,12 @@ namespace DSMS.Services
 
             DashboardData data = new DashboardData();
 
-            DateTime today = DateTime.Today;
-
             using (var connection = db.GetConnection())
             {
                 connection.Open();
+
+                DateTime today =
+                    GetSchoolDateTime(connection).Date;
 
                 using (var transaction =
                     connection.BeginTransaction(
@@ -842,8 +860,6 @@ namespace DSMS.Services
                     ? 0
                     : instructor.InstructorId;
 
-            DateTime now = DateTime.Now;
-
             DashboardData data =
                 new DashboardData();
 
@@ -859,7 +875,7 @@ namespace DSMS.Services
                           OR (
                               u.role = 'Instructor'
                               AND u.instructor_id = @instructorId
-                              AND EXISTS (
+                              AND EXISTS (      
                                   SELECT 1
                                   FROM instructors i
                                   WHERE i.instructor_id = @instructorId
@@ -872,6 +888,8 @@ namespace DSMS.Services
             using (var connection = db.GetConnection())
             {
                 connection.Open();
+
+                DateTime now = GetSchoolDateTime(connection);
 
                 using (var command =
                     new MySqlCommand(
@@ -926,7 +944,7 @@ namespace DSMS.Services
                           x.exam_date > @today
                           OR (
                               x.exam_date = @today
-                              AND x.exam_time >= @nowTime
+                              AND x.exam_time > @nowTime
                           )
                       )
 
