@@ -1427,6 +1427,241 @@ namespace DSMS.Services
             }
         }
 
+        private void EnsureScheduleAuthorization(
+            MySqlConnection connection,
+            InstructorUser instructor,
+            int userId,
+            int instructorId)
+        {
+            if (instructor == null ||
+                !object.ReferenceEquals(
+                    Session.CurrentUser, instructor) ||
+                instructor.GetRole() != "Instructor" ||
+                userId <= 0 ||
+                instructorId <= 0 ||
+                instructor.UserId != userId ||
+                instructor.InstructorId != instructorId)
+            {
+                throw new UnauthorizedAccessException(
+                    "Invalid instructor session.");
+            }
+
+            const string sql = @"
+                SELECT COUNT(*)
+                FROM users u
+                INNER JOIN instructors i
+                    ON i.instructor_id = u.instructor_id
+                WHERE u.user_id = @userId
+                    AND u.instructor_id = @instructorId
+                    AND u.role = 'Instructor'
+                    AND u.status = 'Active'
+                    AND i.status = 'Active'";
+
+            using (var command =
+                new MySqlCommand(sql, connection))
+            {
+                command.Parameters.AddWithValue(
+                    "@userId", userId);
+
+                command.Parameters.AddWithValue(
+                    "@instructorId", instructorId);
+
+                if (Convert.ToInt32(
+                    command.ExecuteScalar()) != 1)
+                {
+                    throw new UnauthorizedAccessException(
+                        "An active linked instructor account is required.");
+                }
+            }
+        }
+
+        public List<Booking> GetMyAssignedBookings()
+        {
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            if (instructor == null ||
+                instructor.GetRole() != "Instructor" ||
+                instructor.UserId <= 0 ||
+                instructor.InstructorId <= 0)
+            {
+                throw new UnauthorizedAccessException(
+                    "Access denied.");
+            }
+
+            int userId = instructor.UserId;
+            int instructorId = instructor.InstructorId;
+
+            List<Booking> bookings =
+                new List<Booking>();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                EnsureScheduleAuthorization(
+                    connection,
+                    instructor,
+                    userId,
+                    instructorId);
+
+                const string sql = @"
+                    SELECT
+                        b.booking_id,
+                        b.enrollment_id,
+                        b.instructor_id,
+                        b.vehicle_id,
+                        b.lesson_type,
+                        b.booking_date,
+                        b.start_time,
+                        b.end_time,
+                        b.status,
+                        s.full_name AS student_name,
+                        i.full_name AS instructor_name,
+                        v.registration_number
+
+                    FROM bookings b
+
+                    INNER JOIN enrollments e
+                        ON b.enrollment_id = e.enrollment_id
+
+                    INNER JOIN students s
+                        ON e.student_id = s.student_id
+
+                    INNER JOIN instructors i
+                        ON b.instructor_id = i.instructor_id
+
+                    INNER JOIN users u
+                        ON u.instructor_id = i.instructor_id
+
+                    LEFT JOIN vehicles v
+                        ON b.vehicle_id = v.vehicle_id
+
+                    WHERE b.instructor_id = @instructorId
+                        AND u.user_id = @userId
+                        AND u.role = 'Instructor'
+                        AND u.status = 'Active'
+                        AND i.status = 'Active'
+
+                    ORDER BY
+                        b.booking_date ASC,
+                        b.start_time ASC,
+                        b.booking_id ASC";
+
+                using (var command =
+                    new MySqlCommand(sql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@userId", userId);
+
+                    command.Parameters.AddWithValue(
+                        "@instructorId", instructorId);
+
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            bookings.Add(new Booking
+                            {
+                                BookingId =
+                                    reader.GetInt32("booking_id"),
+
+                                EnrollmentId =
+                                    reader.GetInt32("enrollment_id"),
+
+                                InstructorId =
+                                    reader.GetInt32("instructor_id"),
+
+                                VehicleId =
+                                    reader["vehicle_id"] == DBNull.Value
+                                    ? (int?)null
+                                    : reader.GetInt32("vehicle_id"),
+
+                                LessonType =
+                                    reader.GetString("lesson_type"),
+
+                                BookingDate =
+                                    reader.GetDateTime("booking_date"),
+
+                                StartTime =
+                                    (TimeSpan)reader["start_time"],
+
+                                EndTime =
+                                    (TimeSpan)reader["end_time"],
+
+                                Status =
+                                    reader.GetString("status"),
+
+                                StudentName =
+                                    reader.GetString("student_name"),
+
+                                InstructorName =
+                                    reader.GetString("instructor_name"),
+
+                                RegistrationNumber =
+                                    reader["registration_number"] == DBNull.Value
+                                    ? null
+                                    : reader.GetString("registration_number")
+                            });
+                        }
+                    }
+                }
+
+                const string assignmentSql = @"
+                    SELECT booking_id
+                    FROM bookings
+                    WHERE instructor_id = @instructorId";
+
+                HashSet<int> authorizedBookingIds =
+                    new HashSet<int>();
+
+                using (var command =
+                    new MySqlCommand(
+                        assignmentSql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@instructorId", instructorId);
+
+                    using (var reader =
+                        command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            authorizedBookingIds.Add(
+                                reader.GetInt32("booking_id"));
+                        }
+                    }
+                }
+
+                foreach (Booking booking in bookings)
+                {
+                    if (!authorizedBookingIds.Contains(
+                        booking.BookingId))
+                    {
+                        throw new UnauthorizedAccessException(
+                            "Booking assignment permissions have changed.");
+                    }
+                }
+
+                EnsureScheduleAuthorization(
+                    connection,
+                    instructor,
+                    userId,
+                    instructorId);
+
+                if (!object.ReferenceEquals(
+                        Session.CurrentUser, instructor) ||
+                    instructor.UserId != userId ||
+                    instructor.InstructorId != instructorId)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Instructor session has changed.");
+                }
+            }
+
+            return bookings;
+        }
 
         public List<Booking> GetAllBookings()
         {

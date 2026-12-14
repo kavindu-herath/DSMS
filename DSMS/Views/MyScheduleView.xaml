@@ -3,7 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     FontFamily="Segoe UI"
     Background="White"
-    Loaded="UserControl_Loaded">
+    Loaded="UserControl_Loaded"
+    Unloaded="UserControl_Unloaded">
 
     <UserControl.Resources>
 
@@ -179,6 +180,7 @@
                                    Margin="0,0,0,7"/>
 
                         <DatePicker x:Name="dpLessonDate"
+                                    SelectedDateChanged="Filter_Changed"
                                     Height="36"
                                     IsEnabled="False"/>
 
@@ -192,6 +194,7 @@
                                    Margin="0,0,0,7"/>
 
                         <ComboBox x:Name="cmbLessonType"
+                                  SelectionChanged="Filter_Changed"
                                   SelectedIndex="0"
                                   IsEnabled="False">
 
@@ -211,6 +214,7 @@
                                    Margin="0,0,0,7"/>
 
                         <ComboBox x:Name="cmbStatus"
+                                  SelectionChanged="Filter_Changed"
                                   SelectedIndex="0"
                                   IsEnabled="False">
 
@@ -227,6 +231,18 @@
                 </Grid>
 
             </Border>
+
+            <Button Content="Refresh / Retry"
+                Click="Refresh_Click"
+                Width="145"
+                Height="36"
+                HorizontalAlignment="Right"
+                Margin="0,0,0,18"
+                Background="#18181B"
+                Foreground="White"
+                BorderThickness="0"
+                FontWeight="SemiBold"
+                Cursor="Hand"/>
 
             <!-- Schedule Table -->
 
