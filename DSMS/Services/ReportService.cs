@@ -31,7 +31,7 @@ namespace DSMS.Services
                 new ReportOption(ReportKind.DailyIncome, "Daily income", "Recorded payments grouped by payment date, LKR."),
                 new ReportOption(ReportKind.WeeklyIncome, "Weekly income", "Recorded payments grouped by Monday-start week; only dates within range included."),
                 new ReportOption(ReportKind.MonthlyIncome, "Monthly income", "Recorded payments grouped by calendar month; only dates within range included."),
-                new ReportOption(ReportKind.Outstanding, "Outstanding balances", "Non-cancelled enrollment cohort in range; current balance using all recorded payments, not historical balance.")
+                new ReportOption(ReportKind.Outstanding, "Outstanding balances", "Current positive balances using all recorded payments. With all dates and no search, Active subtotal matches Dashboard; active + completed matches Payment Management. Inactive students are included in balances but cannot receive payments. Cancelled excluded. Uncheck All enrollment dates to restrict the enrollment cohort (not a historical balance).")
             };
         }
 
@@ -54,6 +54,7 @@ namespace DSMS.Services
             VerifySession(user);
             using (var cmd = new MySqlCommand("SELECT " + Access, connection))
             {
+                cmd.CommandTimeout = 15;
                 cmd.Parameters.AddWithValue("@userId", user.UserId);
                 if (Convert.ToInt32(cmd.ExecuteScalar()) != 1)
                     throw new UnauthorizedAccessException("Report access has been revoked.");
@@ -74,7 +75,10 @@ namespace DSMS.Services
         private static DateTime ReadSchoolTime(MySqlConnection connection)
         {
             using (var cmd = new MySqlCommand("SELECT DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 330 MINUTE)", connection))
+            {
+                cmd.CommandTimeout = 15;
                 return DateTime.SpecifyKind(Convert.ToDateTime(cmd.ExecuteScalar()), DateTimeKind.Unspecified);
+            }
         }
 
         public DateTime GetSchoolDate()
@@ -90,10 +94,12 @@ namespace DSMS.Services
             }
         }
 
-        public ReportData Generate(ReportKind kind, DateTime from, DateTime to)
+        public ReportData Generate(ReportKind kind, DateTime from, DateTime to, bool allEnrollmentDates = false)
         {
             User user = RequireAdmin();
             from = from.Date; to = to.Date;
+            if (allEnrollmentDates && kind != ReportKind.Outstanding)
+                throw new ArgumentException("All enrollment dates is only available for outstanding balances.");
             if (from.Year < 1000 || to < from)
                 throw new ArgumentException("Select a valid inclusive date range.");
             ReportOption option = Array.Find(GetOptions(), x => x.Kind == kind);
@@ -113,6 +119,8 @@ namespace DSMS.Services
                     cmd.Parameters.AddWithValue("@userId", user.UserId);
                     cmd.Parameters.AddWithValue("@from", from);
                     cmd.Parameters.AddWithValue("@to", to);
+                    if (kind == ReportKind.Outstanding)
+                        cmd.Parameters.AddWithValue("@allBalances", allEnrollmentDates ? 1 : 0);
                     cmd.CommandTimeout = 30;
                     using (var reader = cmd.ExecuteReader()) rows.Load(reader);
                 }
@@ -120,7 +128,7 @@ namespace DSMS.Services
                 CheckAccount(connection, user);
                 if (rows.Rows.Count > MaxRows)
                     throw new InvalidOperationException("More than 5,000 report rows. Narrow the date range or ask the administrator for a paginated report.");
-                return new ReportData(option, from, to, generatedAt, rows);
+                return new ReportData(option, from, to, generatedAt, rows, allEnrollmentDates);
             }
         }
 
@@ -228,16 +236,17 @@ namespace DSMS.Services
                     return "SELECT " + period + " AS `Period`, COUNT(*) AS `Payments`, SUM(amount) AS `Income (LKR)`" +
                         " FROM payments WHERE payment_date BETWEEN @from AND @to GROUP BY " + period;
                 case ReportKind.Outstanding:
-                    order = "`Outstanding (LKR)` DESC, `Enrollment ID`";
+                    order = "`Enrollment status`, `Outstanding (LKR)` DESC, `Enrollment ID`";
                     return @"SELECT e.enrollment_id AS `Enrollment ID`, s.full_name AS `Student`,
                         p.package_name AS `Package`, e.final_fee AS `Agreed fee (LKR)`,
                         COALESCE(py.paid,0) AS `Paid (LKR)`, GREATEST(e.final_fee-COALESCE(py.paid,0),0) AS `Outstanding (LKR)`,
-                        e.status AS `Status`
+                        e.status AS `Enrollment status`, s.status AS `Student status`
                         FROM enrollments e JOIN students s ON s.student_id=e.student_id
                         JOIN packages p ON p.package_id=e.package_id
                         LEFT JOIN (SELECT enrollment_id,SUM(amount) AS paid FROM payments GROUP BY enrollment_id) py
                         ON py.enrollment_id=e.enrollment_id
-                        WHERE e.status IN ('Active','Completed') AND e.enrollment_date BETWEEN @from AND @to
+                        WHERE e.status IN ('Active','Completed')
+                        AND (@allBalances = 1 OR e.enrollment_date BETWEEN @from AND @to)
                         AND e.final_fee > COALESCE(py.paid,0)";
                 default: throw new ArgumentException("Unknown report.");
             }

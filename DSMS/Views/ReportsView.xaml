@@ -27,12 +27,14 @@
                     <TextBlock Text="Report type" FontWeight="SemiBold"/>
                     <ComboBox x:Name="cmbReport" Height="36" DisplayMemberPath="Title" Margin="0,6,0,8"/>
                     <TextBlock x:Name="txtDefinition" Foreground="#52525B" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                    <WrapPanel>
+                    <CheckBox x:Name="chkAllBalances" Content="All enrollment dates (compare Dashboard / Payments totals)"
+                              IsChecked="True" Visibility="Collapsed" Margin="0,0,0,10"/>
+                    <WrapPanel x:Name="PeriodButtons">
                         <Button x:Name="btnToday" Content="Today" Style="{StaticResource ActionButton}"/>
                         <Button x:Name="btnWeek" Content="This week" Style="{StaticResource ActionButton}"/>
                         <Button x:Name="btnMonth" Content="This month" Style="{StaticResource ActionButton}"/>
                     </WrapPanel>
-                    <UniformGrid Columns="2" Margin="0,8,0,5">
+                    <UniformGrid x:Name="DatePanel" Columns="2" Margin="0,8,0,5">
                         <StackPanel Margin="5">
                             <TextBlock Text="From date" FontWeight="SemiBold"/>
                             <DatePicker x:Name="dpFrom" Height="36" Margin="0,6,0,0"/>
@@ -45,9 +47,15 @@
                     <Button x:Name="btnGenerate" Content="Generate Report" Style="{StaticResource ActionButton}" HorizontalAlignment="Right"/>
                 </StackPanel>
             </Border>
+            <Border x:Name="LoadingPanel" Visibility="Collapsed" Background="#FFF9DF" CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock x:Name="txtLoading" Text="Working..." Foreground="#775B12" FontWeight="SemiBold"/>
+                    <ProgressBar IsIndeterminate="True" Height="5" Margin="0,8,0,0" Foreground="#EAB308"/>
+                </StackPanel>
+            </Border>
             <Border Background="#FACC15" CornerRadius="12" Padding="15" Margin="0,0,0,15">
                 <StackPanel>
-                    <TextBlock Text="REPORT SUMMARY" FontWeight="SemiBold"/>
+                    <TextBlock Text="REPORT SUMMARY (filtered rows)" FontWeight="SemiBold"/>
                     <TextBlock x:Name="txtSummary" Text="No report generated" FontSize="19" FontWeight="Bold" Margin="0,5,0,0" TextWrapping="Wrap"/>
                     <TextBlock x:Name="txtPeriod" TextWrapping="Wrap" Margin="0,5,0,0"/>
                 </StackPanel>
@@ -60,7 +68,7 @@
             <WrapPanel Margin="0,12,0,0">
                 <Button x:Name="btnRefresh" Content="Refresh / Retry" Style="{StaticResource ActionButton}" IsEnabled="False"/>
                 <Button x:Name="btnExport" Content="Export CSV" Style="{StaticResource ActionButton}" IsEnabled="False"/>
-                <Button x:Name="btnPrint" Content="Print / Save as PDF" Style="{StaticResource ActionButton}" IsEnabled="False"/>
+                <Button x:Name="btnPrint" Content="Print / Save as PDF" ToolTip="Choose Microsoft Print to PDF to save a PDF; landscape is recommended for wide reports." Style="{StaticResource ActionButton}" IsEnabled="False"/>
             </WrapPanel>
             <Border Background="#FFF9DF" CornerRadius="10" Padding="12" Margin="0,10,0,0">
                 <TextBlock x:Name="txtNotice" Text="Checking report access..." Foreground="#775B12" TextWrapping="Wrap"/>

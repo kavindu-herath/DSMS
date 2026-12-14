@@ -27,12 +27,14 @@ namespace DSMS.Models
         public DateTime From { get; private set; }
         public DateTime To { get; private set; }
         public DateTime GeneratedAt { get; private set; }
+        public bool AllEnrollmentDates { get; private set; }
         public DataTable Rows { get; private set; }
         internal ReportData(ReportOption option, DateTime from, DateTime to,
-            DateTime generatedAt, DataTable rows)
+            DateTime generatedAt, DataTable rows, bool allEnrollmentDates)
         {
             Option = option; From = from; To = to;
             GeneratedAt = generatedAt; Rows = rows;
+            AllEnrollmentDates = allEnrollmentDates;
         }
     }
 }
