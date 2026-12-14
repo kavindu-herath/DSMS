@@ -6,12 +6,14 @@ using System.Windows.Input;
 using System.Windows.Media;
 using DSMS.Helpers;
 using DSMS.Views;
+using DSMS.Models;
 
 namespace DSMS
 {
     public partial class MainWindow : Window
     {
         private string currentRole = "";
+        private User loggedInUser;
 
         private readonly HashSet<string> allowedModules =
             new HashSet<string>(StringComparer.Ordinal);
@@ -33,6 +35,8 @@ namespace DSMS
             }
 
             var user = Session.CurrentUser;
+
+            loggedInUser = user;
 
             currentRole = user.GetRole();
 
@@ -148,6 +152,23 @@ namespace DSMS
         {
             if (!Session.IsLoggedIn())
             {
+                ReturnToLogin();
+                return;
+            }
+
+            if (!object.ReferenceEquals(
+                    Session.CurrentUser,
+                    loggedInUser) ||
+                Session.CurrentUser.GetRole() != currentRole)
+            {
+                MainContent.Content = null;
+
+                MessageBox.Show(
+                    "Your session has changed. Please log in again.",
+                    "Session Validation",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
                 ReturnToLogin();
                 return;
             }
