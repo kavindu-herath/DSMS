@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -28,6 +29,7 @@ namespace DSMS.Views
         private DataTable displayed;
         private bool busy;
         private bool authorized;
+        private int reportRevision;
 
         public ReportsView()
         {
@@ -40,8 +42,8 @@ namespace DSMS.Views
             btnToday.Click += (s, e) => SetPeriod(0);
             btnWeek.Click += (s, e) => SetPeriod(1);
             btnMonth.Click += (s, e) => SetPeriod(2);
-            btnGenerate.Click += (s, e) => Generate();
-            btnRefresh.Click += (s, e) => Refresh();
+            btnGenerate.Click += async (s, e) => await GenerateAsync();
+            btnRefresh.Click += async (s, e) => await RefreshAsync();
             btnExport.Click += Export_Click;
             btnPrint.Click += Print_Click;
             txtSearch.TextChanged += (s, e) =>
@@ -80,16 +82,16 @@ namespace DSMS.Views
             if (!IsAdminSession()) throw new UnauthorizedAccessException("Report session changed.");
         }
 
-        private void UserControl_Loaded(object sender, RoutedEventArgs e)
+        private async void UserControl_Loaded(object sender, RoutedEventArgs e)
         {
             if (DesignerProperties.GetIsInDesignMode(this)) return;
             pageUser = Session.CurrentUser;
-            Refresh();
+            await RefreshAsync();
         }
 
-        private void Refresh()
+        private async Task RefreshAsync()
         {
-            ExecuteAction(() =>
+            await ExecuteActionAsync(async () =>
             {
                 CheckAccess();
                 authorized = true;
@@ -101,7 +103,7 @@ namespace DSMS.Views
                     dpTo.SelectedDate = today;
                 }
                 UpdateDefinition();
-                GenerateCore();
+                await GenerateCoreAsync();
             });
         }
 
@@ -112,6 +114,25 @@ namespace DSMS.Views
             UpdateButtons();
             try { action(); }
             catch (Exception ex) { Fail(ex); }
+            finally { busy = false; UpdateButtons(); }
+        }
+
+        // Only the report query runs on a worker thread. UI updates and the
+        // existing permission timer remain on the WPF Dispatcher.
+        private async Task ExecuteActionAsync(Func<Task> action)
+        {
+            if (busy) return;
+            User expectedUser = pageUser;
+            busy = true;
+            UpdateButtons();
+            try { await action(); }
+            catch (Exception ex)
+            {
+                // Do not let a completed background operation repopulate or
+                // update an unloaded page or a different user's session.
+                if (IsLoaded && object.ReferenceEquals(pageUser, expectedUser))
+                    Fail(ex);
+            }
             finally { busy = false; UpdateButtons(); }
         }
 
@@ -146,9 +167,12 @@ namespace DSMS.Views
             });
         }
 
-        private void Generate() { ExecuteAction(GenerateCore); }
+        private async Task GenerateAsync()
+        {
+            await ExecuteActionAsync(GenerateCoreAsync);
+        }
 
-        private void GenerateCore()
+        private async Task GenerateCoreAsync()
         {
             InvalidateReport();
             CheckAccess();
@@ -159,7 +183,25 @@ namespace DSMS.Views
                 txtNotice.Text = "Select a report and valid dates (From must not follow To).";
                 return;
             }
-            ReportData result = service.Generate(option.Kind, dpFrom.SelectedDate.Value, dpTo.SelectedDate.Value);
+            // Capture UI values before entering the worker thread.
+            ReportKind kind = option.Kind;
+            DateTime from = dpFrom.SelectedDate.Value;
+            DateTime to = dpTo.SelectedDate.Value;
+            int revision = reportRevision;
+            User expectedUser = pageUser;
+            txtNotice.Text = "Generating report...";
+
+            ReportData result = await Task.Run(() =>
+            {
+                if (!object.ReferenceEquals(Session.CurrentUser, expectedUser))
+                    throw new UnauthorizedAccessException("Report session changed.");
+                return service.Generate(kind, from, to);
+            });
+
+            // Fail() and OnUnloaded() invalidate the revision. A late query
+            // must never restore previously cleared report data.
+            if (!IsLoaded || revision != reportRevision || !authorized ||
+                !object.ReferenceEquals(pageUser, expectedUser)) return;
             CheckAccess();
             current = result;
             txtSearch.Clear();
@@ -245,14 +287,30 @@ namespace DSMS.Views
             return "\"" + text.Replace("\"", "\"\"") + "\"";
         }
 
+        private DataTable GetOutputRows(ReportData snapshot)
+        {
+            RequireSnapshot(snapshot);
+            // Apply a pending search before taking the export/print snapshot.
+            if (searchTimer.IsEnabled)
+            {
+                searchTimer.Stop();
+                Render();
+            }
+            if (displayed == null || displayed.Rows.Count == 0)
+            {
+                txtNotice.Text = "No matching report rows. Change the search or generate a new report.";
+                return null;
+            }
+            return displayed.DefaultView.ToTable();
+        }
+
         private void Export_Click(object sender, RoutedEventArgs e)
         {
             ExecuteAction(() =>
             {
                 ReportData snapshot = current;
-                RequireSnapshot(snapshot);
-                if (searchTimer.IsEnabled) { searchTimer.Stop(); Render(); }
-                DataTable rows = displayed.DefaultView.ToTable();
+                DataTable rows = GetOutputRows(snapshot);
+                if (rows == null) return;
                 var dialog = new SaveFileDialog
                 {
                     Filter = "CSV files (*.csv)|*.csv",
@@ -265,8 +323,22 @@ namespace DSMS.Views
                 RequireSnapshot(snapshot);
                 using (var writer = new StreamWriter(dialog.FileName, false, new UTF8Encoding(true)))
                 {
-                    writer.WriteLine(string.Join(",", rows.Columns.Cast<DataColumn>().Select(c => CsvCell(c.ColumnName))));
-                    foreach (DataRow row in rows.Rows) writer.WriteLine(string.Join(",", row.ItemArray.Select(CsvCell)));
+                    // Keep a single rectangular CSV table so Excel and other
+                    // CSV readers can still filter and import the file normally.
+                    string[] metadataHeaders = { "Report name", "From date", "To date", "Generated (SL time)", "Report summary" };
+                    string[] metadataValues =
+                    {
+                        snapshot.Option.Title,
+                        snapshot.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        snapshot.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        snapshot.GeneratedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                        Summary(rows)
+                    };
+                    writer.WriteLine(string.Join(",", rows.Columns.Cast<DataColumn>()
+                        .Select(c => CsvCell(c.ColumnName)).Concat(metadataHeaders.Select(CsvCell))));
+                    string metadata = string.Join(",", metadataValues.Select(CsvCell));
+                    foreach (DataRow row in rows.Rows)
+                        writer.WriteLine(string.Join(",", row.ItemArray.Select(CsvCell)) + "," + metadata);
                 }
                 txtNotice.Text = "CSV exported. Keep report files private and share only with authorized staff.";
             });
@@ -277,9 +349,8 @@ namespace DSMS.Views
             ExecuteAction(() =>
             {
                 ReportData snapshot = current;
-                RequireSnapshot(snapshot);
-                if (searchTimer.IsEnabled) { searchTimer.Stop(); Render(); }
-                DataTable rows = displayed.DefaultView.ToTable();
+                DataTable rows = GetOutputRows(snapshot);
+                if (rows == null) return;
                 var dialog = new PrintDialog();
                 if (dialog.ShowDialog() != true) return;
                 RequireSnapshot(snapshot);
@@ -323,6 +394,7 @@ namespace DSMS.Views
 
         private void InvalidateReport()
         {
+            unchecked { reportRevision++; }
             searchTimer.Stop();
             current = null;
             displayed = null;
