@@ -842,8 +842,6 @@ namespace DSMS.Services
                     ? 0
                     : instructor.InstructorId;
 
-            DateTime now = DateTime.Now;
-
             DashboardData data =
                 new DashboardData();
 
@@ -859,7 +857,7 @@ namespace DSMS.Services
                           OR (
                               u.role = 'Instructor'
                               AND u.instructor_id = @instructorId
-                              AND EXISTS (
+                              AND EXISTS (      
                                   SELECT 1
                                   FROM instructors i
                                   WHERE i.instructor_id = @instructorId
@@ -872,6 +870,24 @@ namespace DSMS.Services
             using (var connection = db.GetConnection())
             {
                 connection.Open();
+
+                // Use authoritative Sri Lanka database time
+
+                DateTime now;
+
+                using (var timeCommand =
+                    new MySqlCommand(
+                        @"SELECT DATE_ADD(
+                            UTC_TIMESTAMP(6),
+                            INTERVAL 330 MINUTE)",
+                        connection))
+                {
+                    now = DateTime.SpecifyKind(
+                        Convert.ToDateTime(
+                            timeCommand.ExecuteScalar()),
+                        DateTimeKind.Unspecified);
+                }
+
 
                 using (var command =
                     new MySqlCommand(
@@ -926,7 +942,7 @@ namespace DSMS.Services
                           x.exam_date > @today
                           OR (
                               x.exam_date = @today
-                              AND x.exam_time >= @nowTime
+                              AND x.exam_time > @nowTime
                           )
                       )
 
