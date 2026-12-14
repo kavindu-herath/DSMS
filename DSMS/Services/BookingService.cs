@@ -5,6 +5,7 @@ using DSMS.Helpers;
 using DSMS.Models;
 using MySql.Data.MySqlClient;
 using System.Data;
+using System.Threading.Tasks;
 
 namespace DSMS.Services
 {
@@ -1475,6 +1476,285 @@ namespace DSMS.Services
             }
         }
 
+                public Task<HashSet<int>> GetAuthorizedBookingIdsAsync()
+        {
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            if (instructor == null ||
+                instructor.GetRole() != "Instructor" ||
+                instructor.UserId <= 0 ||
+                instructor.InstructorId <= 0)
+            {
+                throw new UnauthorizedAccessException(
+                    "Invalid instructor session.");
+            }
+
+            int userId = instructor.UserId;
+            int instructorId = instructor.InstructorId;
+
+            return Task.Run(() =>
+            {
+                HashSet<int> bookingIds =
+                    new HashSet<int>();
+
+                using (var connection = db.GetConnection())
+                {
+                    connection.Open();
+
+                    EnsureScheduleAuthorization(
+                        connection,
+                        instructor,
+                        userId,
+                        instructorId);
+
+                    const string sql = @"
+                        SELECT b.booking_id
+                        FROM bookings b
+                        INNER JOIN users u
+                            ON u.instructor_id = b.instructor_id
+                        INNER JOIN instructors i
+                            ON i.instructor_id = b.instructor_id
+                        WHERE b.instructor_id = @instructorId
+                            AND u.user_id = @userId
+                            AND u.role = 'Instructor'
+                            AND u.status = 'Active'
+                            AND i.status = 'Active'";
+
+                    using (var command =
+                        new MySqlCommand(sql, connection))
+                    {
+                        command.Parameters.AddWithValue(
+                            "@userId", userId);
+
+                        command.Parameters.AddWithValue(
+                            "@instructorId", instructorId);
+
+                        using (var reader =
+                            command.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                bookingIds.Add(
+                                    reader.GetInt32("booking_id"));
+                            }
+                        }
+                    }
+
+                    EnsureScheduleAuthorization(
+                        connection,
+                        instructor,
+                        userId,
+                        instructorId);
+
+                    if (!object.ReferenceEquals(
+                            Session.CurrentUser, instructor) ||
+                        instructor.UserId != userId ||
+                        instructor.InstructorId != instructorId)
+                    {
+                        bookingIds.Clear();
+
+                        throw new UnauthorizedAccessException(
+                            "Instructor session has changed.");
+                    }
+                }
+
+                return bookingIds;
+            });
+        }
+        public Task<bool> HasAssignedScheduleChangedAsync(IEnumerable<Booking> cachedBookings)
+        {
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            if (instructor == null ||
+                instructor.GetRole() != "Instructor" ||
+                instructor.UserId <= 0 ||
+                instructor.InstructorId <= 0)
+            {
+                throw new UnauthorizedAccessException(
+                    "Invalid instructor session.");
+            }
+
+            int userId = instructor.UserId;
+            int instructorId = instructor.InstructorId;
+
+            if (cachedBookings == null)
+                throw new ArgumentNullException(nameof(cachedBookings));
+
+            // Copy values before leaving the UI thread; the UI may clear its cache.
+            var snapshot = new Dictionary<int, Booking>();
+            foreach (Booking b in cachedBookings)
+            {
+                if (b.InstructorId != instructorId)
+                    throw new UnauthorizedAccessException("Invalid cached assignment.");
+
+                snapshot.Add(b.BookingId, new Booking
+                {
+                    EnrollmentId = b.EnrollmentId,
+                    InstructorId = b.InstructorId,
+                    VehicleId = b.VehicleId,
+                    LessonType = b.LessonType,
+                    BookingDate = b.BookingDate,
+                    StartTime = b.StartTime,
+                    EndTime = b.EndTime,
+                    Status = b.Status,
+                    StudentName = b.StudentName,
+                    InstructorName = b.InstructorName,
+                    RegistrationNumber = b.RegistrationNumber
+                });
+            }
+
+            return Task.Run(() =>
+            {
+                var seen = new HashSet<int>();
+                bool changed = false;
+
+                using (var connection = db.GetConnection())
+                {
+                    connection.Open();
+
+                    EnsureScheduleAuthorization(
+                        connection,
+                        instructor,
+                        userId,
+                        instructorId);
+
+                    const string sql = @"
+                        SELECT b.booking_id, b.enrollment_id, b.instructor_id,
+                               b.vehicle_id, b.lesson_type, b.booking_date,
+                               b.start_time, b.end_time, b.status,
+                               s.full_name AS student_name,
+                               i.full_name AS instructor_name,
+                               v.registration_number
+                        FROM bookings b
+                        INNER JOIN enrollments e ON e.enrollment_id = b.enrollment_id
+                        INNER JOIN students s ON s.student_id = e.student_id
+                        LEFT JOIN vehicles v ON v.vehicle_id = b.vehicle_id
+                        INNER JOIN users u
+                            ON u.instructor_id = b.instructor_id
+                        INNER JOIN instructors i
+                            ON i.instructor_id = b.instructor_id
+                        WHERE b.instructor_id = @instructorId
+                            AND u.user_id = @userId
+                            AND u.role = 'Instructor'
+                            AND u.status = 'Active'
+                            AND i.status = 'Active'";
+
+                    using (var command =
+                        new MySqlCommand(sql, connection))
+                    {
+                        command.Parameters.AddWithValue(
+                            "@userId", userId);
+
+                        command.Parameters.AddWithValue(
+                            "@instructorId", instructorId);
+
+                        using (var reader =
+                            command.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                int id = reader.GetInt32("booking_id");
+                                Booking cached;
+                                if (!seen.Add(id) ||
+                                    !snapshot.TryGetValue(id, out cached))
+                                {
+                                    changed = true;
+                                    continue;
+                                }
+
+                                int? vehicleId = reader["vehicle_id"] == DBNull.Value
+                                    ? (int?)null : reader.GetInt32("vehicle_id");
+                                string registration = reader["registration_number"] == DBNull.Value
+                                    ? null : reader.GetString("registration_number");
+
+                                if (cached.EnrollmentId != reader.GetInt32("enrollment_id") ||
+                                    cached.InstructorId != reader.GetInt32("instructor_id") ||
+                                    cached.VehicleId != vehicleId ||
+                                    cached.LessonType != reader.GetString("lesson_type") ||
+                                    cached.BookingDate != reader.GetDateTime("booking_date") ||
+                                    cached.StartTime != (TimeSpan)reader["start_time"] ||
+                                    cached.EndTime != (TimeSpan)reader["end_time"] ||
+                                    cached.Status != reader.GetString("status") ||
+                                    cached.StudentName != reader.GetString("student_name") ||
+                                    cached.InstructorName != reader.GetString("instructor_name") ||
+                                    cached.RegistrationNumber != registration)
+                                {
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+
+                    EnsureScheduleAuthorization(
+                        connection,
+                        instructor,
+                        userId,
+                        instructorId);
+
+                    if (!object.ReferenceEquals(
+                            Session.CurrentUser, instructor) ||
+                        instructor.UserId != userId ||
+                        instructor.InstructorId != instructorId)
+                    {
+                        snapshot.Clear();
+
+                        throw new UnauthorizedAccessException(
+                            "Instructor session has changed.");
+                    }
+                }
+
+                return changed || seen.Count != snapshot.Count;
+            });
+        }
+
+        public Task<List<Booking>> GetMyAssignedBookingsAsync()
+        {
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            if (instructor == null ||
+                instructor.GetRole() != "Instructor" ||
+                instructor.UserId <= 0 ||
+                instructor.InstructorId <= 0)
+            {
+                throw new UnauthorizedAccessException(
+                    "Invalid instructor session.");
+            }
+
+            int userId = instructor.UserId;
+            int instructorId = instructor.InstructorId;
+
+            return Task.Run(() =>
+            {
+                if (!object.ReferenceEquals(
+                        Session.CurrentUser, instructor) ||
+                    instructor.UserId != userId ||
+                    instructor.InstructorId != instructorId)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Instructor session has changed.");
+                }
+
+                List<Booking> result =
+                    GetMyAssignedBookings();
+
+                if (!object.ReferenceEquals(
+                        Session.CurrentUser, instructor) ||
+                    instructor.UserId != userId ||
+                    instructor.InstructorId != instructorId)
+                {
+                    result.Clear();
+
+                    throw new UnauthorizedAccessException(
+                        "Instructor session has changed.");
+                }
+
+                return result;
+            });
+        }
+
         public List<Booking> GetMyAssignedBookings()
         {
             InstructorUser instructor =
@@ -1784,5 +2064,5 @@ namespace DSMS.Services
 
 
     }
-    
+
 }

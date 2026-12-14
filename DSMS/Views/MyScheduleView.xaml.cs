@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using DSMS.Helpers;
 using DSMS.Models;
 using DSMS.Services;
 using MySql.Data.MySqlClient;
 using System.Linq;
 using System.Windows.Threading;
+using System.Threading.Tasks;
 
 namespace DSMS.Views
 {
@@ -24,7 +26,95 @@ namespace DSMS.Views
         private readonly DispatcherTimer authorizationTimer =
     new DispatcherTimer();
 
+private bool isLoading;
+
+private int loadVersion;
+        private int lifecycleVersion;
+private InstructorUser cachedInstructor;
+
+private int cachedUserId;
+
+private int cachedInstructorId;
+
 private bool isRevalidating;
+
+private bool pendingFilterChange;
+private bool scheduleRefreshRequired;
+        private GridPosition pendingGridPosition;
+
+        private sealed class GridPosition
+        {
+            public int? BookingId;
+            public double PageOffset;
+            public double VerticalOffset;
+            public double HorizontalOffset;
+            public InstructorUser Owner;
+            public int UserId;
+            public int InstructorId;
+        }
+
+        private static ScrollViewer FindGridScrollViewer(DependencyObject parent)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+                ScrollViewer viewer = child as ScrollViewer;
+                if (viewer != null)
+                    return viewer;
+
+                viewer = FindGridScrollViewer(child);
+                if (viewer != null)
+                    return viewer;
+            }
+            return null;
+        }
+
+        private GridPosition CaptureGridPosition()
+        {
+            if (!dataAvailable || !CanViewSchedule() ||
+                !object.ReferenceEquals(cachedInstructor, Session.CurrentUser) ||
+                cachedInstructor.UserId != cachedUserId ||
+                cachedInstructor.InstructorId != cachedInstructorId)
+                return null;
+
+            Booking selected = dgSchedule.SelectedItem as Booking;
+            ScrollViewer viewer = FindGridScrollViewer(dgSchedule);
+            return new GridPosition
+            {
+                BookingId = selected == null ? (int?)null : selected.BookingId,
+                PageOffset = scheduleScrollViewer.VerticalOffset,
+                VerticalOffset = viewer == null ? 0 : viewer.VerticalOffset,
+                HorizontalOffset = viewer == null ? 0 : viewer.HorizontalOffset,
+                Owner = cachedInstructor,
+                UserId = cachedUserId,
+                InstructorId = cachedInstructorId
+            };
+        }
+
+        private void RestoreGridPosition(GridPosition position, int version)
+        {
+            if (position == null || !IsLoaded || !dataAvailable ||
+                version != loadVersion || !CanViewSchedule() ||
+                !object.ReferenceEquals(position.Owner, Session.CurrentUser) ||
+                !object.ReferenceEquals(position.Owner, cachedInstructor) ||
+                position.UserId != cachedUserId ||
+                position.InstructorId != cachedInstructorId)
+                return;
+
+            dgSchedule.SelectedItem = position.BookingId.HasValue
+                ? dgSchedule.Items.OfType<Booking>().FirstOrDefault(
+                    b => b.BookingId == position.BookingId.Value)
+                : null;
+
+            UpdateLayout();
+            ScrollViewer viewer = FindGridScrollViewer(dgSchedule);
+            if (viewer != null)
+            {
+                viewer.ScrollToVerticalOffset(position.VerticalOffset);
+                viewer.ScrollToHorizontalOffset(position.HorizontalOffset);
+            }
+            scheduleScrollViewer.ScrollToVerticalOffset(position.PageOffset);
+        }
 
         public MyScheduleView()
         {
@@ -48,7 +138,7 @@ private bool isRevalidating;
                    instructor.InstructorId > 0;
         }
 
-       private void UserControl_Loaded(
+       private async void UserControl_Loaded(
     object sender,
     RoutedEventArgs e)
         {
@@ -57,11 +147,13 @@ private bool isRevalidating;
                 return;
             }
 
+            int currentLifecycle = lifecycleVersion;
             authorizationTimer.Stop();
 
-            LoadAssignedSchedule();
+            await LoadAssignedSchedule();
 
-            if (dataAvailable && IsLoaded)
+            if (currentLifecycle == lifecycleVersion &&
+                dataAvailable && IsLoaded && !isLoading && !isRevalidating)
             {
                 authorizationTimer.Start();
             }
@@ -73,12 +165,27 @@ private bool isRevalidating;
         {
             authorizationTimer.Stop();
 
+            lifecycleVersion++;
+            loadVersion++;
+            isLoading = false;
+            isRevalidating = false;
+
             ResetScheduleData();
+            txtNotice.Text = "Loading assigned lesson schedule...";
         }
 
         private void ResetScheduleData()
         {
             dataAvailable = false;
+            pendingGridPosition = null;
+            PageContent.Visibility = Visibility.Collapsed;
+            scheduleRefreshRequired = false;
+            pendingFilterChange = false;
+            cachedInstructor = null;
+
+            cachedUserId = 0;
+
+            cachedInstructorId = 0;
 
             bookings.Clear();
 
@@ -94,8 +201,27 @@ private bool isRevalidating;
             cmbStatus.IsEnabled = false;
         }
 
-        private void LoadAssignedSchedule()
+        private async Task LoadAssignedSchedule()
         {
+            if (isLoading || !IsLoaded)
+            {
+                return;
+            }
+
+            isLoading = true;
+
+            int currentVersion = ++loadVersion;
+
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            int userId = instructor == null
+                ? 0 : instructor.UserId;
+
+            int instructorId = instructor == null
+                ? 0 : instructor.InstructorId;
+
+            GridPosition position = pendingGridPosition ?? CaptureGridPosition();
             ResetScheduleData();
 
             try
@@ -106,17 +232,39 @@ private bool isRevalidating;
                         "Access denied.");
                 }
 
-                PageContent.Visibility =
-                    Visibility.Visible;
 
                 txtNotice.Text =
                     "Loading assigned lesson schedule...";
 
-                bookings =
-                    bookingService.GetMyAssignedBookings();
+                List<Booking> result =
+                    await bookingService
+                        .GetMyAssignedBookingsAsync();
 
-                dgSchedule.ItemsSource = bookings;
+                if (!IsLoaded ||
+                    currentVersion != loadVersion)
+                {
+                    result.Clear();
+                    return;
+                }
 
+                if (!CanViewSchedule() ||
+                    !object.ReferenceEquals(
+                        Session.CurrentUser, instructor) ||
+                    instructor.UserId != userId ||
+                    instructor.InstructorId != instructorId)
+                {
+                    result.Clear();
+
+                    throw new UnauthorizedAccessException(
+                        "Instructor session has changed.");
+                }
+
+                bookings = result;
+                cachedInstructor = instructor;
+
+                cachedUserId = userId;
+
+                cachedInstructorId = instructorId;
                 dataAvailable = true;
 
                 dpLessonDate.IsEnabled = true;
@@ -126,25 +274,35 @@ private bool isRevalidating;
                 UpdateSummaryCards();
 
                 FilterSchedule();
+                PageContent.Visibility = Visibility.Visible;
+                RestoreGridPosition(position, currentVersion);
             }
             catch (UnauthorizedAccessException ex)
             {
+                if (!IsLoaded ||
+                    currentVersion != loadVersion)
+                {
+                    return;
+                }
+
                 ResetScheduleData();
 
                 LogScheduleFailure(
                     "Authorization", ex);
 
-                PageContent.Visibility =
-                    Visibility.Collapsed;
 
-                MessageBox.Show(
-                    "Access denied. An active linked instructor account is required.",
-                    "Access Denied",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
+                txtNotice.Text =
+                    "Access denied. An active linked " +
+                    "instructor account is required.";
             }
             catch (MySqlException ex)
             {
+                if (!IsLoaded ||
+                    currentVersion != loadVersion)
+                {
+                    return;
+                }
+
                 ResetScheduleData();
 
                 LogScheduleFailure(
@@ -152,10 +310,17 @@ private bool isRevalidating;
 
                 txtNotice.Text =
                     "Unable to load assigned lessons. " +
-                    "Check the database connection and reopen this page.";
+                    "Check the database connection " +
+                    "and select Refresh / Retry.";
             }
             catch (Exception ex)
             {
+                if (!IsLoaded ||
+                    currentVersion != loadVersion)
+                {
+                    return;
+                }
+
                 ResetScheduleData();
 
                 LogScheduleFailure(
@@ -163,7 +328,14 @@ private bool isRevalidating;
 
                 txtNotice.Text =
                     "Unable to load the lesson schedule. " +
-                    "Please try again.";
+                    "Please select Refresh / Retry.";
+            }
+            finally
+            {
+                if (currentVersion == loadVersion)
+                {
+                    isLoading = false;
+                }
             }
         }
 
@@ -213,60 +385,274 @@ private bool isRevalidating;
                 : filtered.Count + " lesson(s) found.";
         }
 
-        private void Filter_Changed(
-            object sender,
-            SelectionChangedEventArgs e)
+        private async Task<bool> RevalidateCachedScheduleAsync(bool checkDetails = false)
+        {
+            int currentVersion = loadVersion;
+
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            int userId = instructor == null
+                ? 0 : instructor.UserId;
+
+            int instructorId = instructor == null
+                ? 0 : instructor.InstructorId;
+
+            try
+            {
+                if (!CanViewSchedule() ||
+                    !object.ReferenceEquals(
+                        cachedInstructor, instructor) ||
+                    cachedUserId != userId ||
+                    cachedInstructorId != instructorId)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Cached schedule session has changed.");
+                }
+
+                bool detailsChanged = false;
+                HashSet<int> authorizedIds = null;
+
+                if (checkDetails)
+                {
+                    detailsChanged = await bookingService
+                        .HasAssignedScheduleChangedAsync(bookings);
+                }
+                else
+                {
+                    authorizedIds = await bookingService
+                        .GetAuthorizedBookingIdsAsync();
+                }
+
+                if (!IsLoaded ||
+                    currentVersion != loadVersion)
+                {
+                    return false;
+                }
+
+                if (!CanViewSchedule() ||
+                    !object.ReferenceEquals(
+                        Session.CurrentUser, instructor) ||
+                    instructor.UserId != userId ||
+                    instructor.InstructorId != instructorId)
+                {
+                    throw new UnauthorizedAccessException();
+                }
+
+
+                HashSet<int> cachedBookingIds =
+                    new HashSet<int>(
+                        bookings.Select(b => b.BookingId));
+
+                if (bookings.Any(b =>
+                        b.InstructorId != instructorId) ||
+                    detailsChanged ||
+                    (!checkDetails && !cachedBookingIds.SetEquals(authorizedIds)))
+                {
+                    GridPosition position = CaptureGridPosition();
+                    ResetScheduleData();
+                    pendingGridPosition = position;
+
+                    scheduleRefreshRequired = true;
+
+                    authorizationTimer.Stop();
+
+                    txtNotice.Text =
+                        "Booking schedule has changed. " +
+                        "Refreshing schedule...";
+
+                    return false;
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                if (IsLoaded &&
+                    currentVersion == loadVersion)
+                {
+                    authorizationTimer.Stop();
+
+                    ResetScheduleData();
+
+                    LogScheduleFailure(
+                        "ScheduleRevalidation", ex);
+
+
+                    txtNotice.Text =
+                        ex is UnauthorizedAccessException
+                        ? "Access denied. Please verify your instructor account."
+                        : "Unable to verify schedule permissions. Select Refresh / Retry.";
+                }
+
+                return false;
+            }
+        }
+
+
+
+
+        private async void Filter_Changed(
+        object sender,
+        SelectionChangedEventArgs e)
+
         {
             if (!IsLoaded || !dataAvailable)
             {
                 return;
             }
 
-            LoadAssignedSchedule();
-        }
-
-        private void AuthorizationTimer_Tick(
-    object sender,
-    EventArgs e)
-        {
-            if (!IsLoaded)
+            if (isLoading || isRevalidating)
             {
-                authorizationTimer.Stop();
-                ResetScheduleData();
+                pendingFilterChange = true;
                 return;
             }
 
-            if (isRevalidating)
-            {
-                return;
-            }
+            pendingFilterChange = false;
+
+            int currentVersion = loadVersion;
+            int currentLifecycle = lifecycleVersion;
 
             isRevalidating = true;
+
             authorizationTimer.Stop();
 
             try
             {
-                LoadAssignedSchedule();
+                bool authorized =
+                    await RevalidateCachedScheduleAsync();
+
+                if (!IsLoaded ||
+                    currentVersion != loadVersion)
+                {
+                    return;
+                }
+
+                if (scheduleRefreshRequired)
+                {
+                    scheduleRefreshRequired = false;
+
+                    await LoadAssignedSchedule();
+
+                    return;
+                }
+
+                if (authorized && dataAvailable)
+                {
+                    pendingFilterChange = false;
+
+                    FilterSchedule();
+                }
             }
             finally
             {
-                isRevalidating = false;
-
-                if (dataAvailable && IsLoaded)
+                if (currentLifecycle == lifecycleVersion)
                 {
-                    authorizationTimer.Start();
+                    isRevalidating = false;
+
+                    if (IsLoaded && dataAvailable && !isLoading)
+                    {
+                        authorizationTimer.Start();
+                    }
                 }
             }
         }
-        private void Refresh_Click(
+        private async void AuthorizationTimer_Tick(
+        object sender,
+        EventArgs e)
+        {
+            if (!IsLoaded)
+            {
+                authorizationTimer.Stop();
+
+                lifecycleVersion++;
+                loadVersion++;
+                isLoading = false;
+                isRevalidating = false;
+
+                ResetScheduleData();
+
+                return;
+            }
+
+            if (isLoading ||
+                isRevalidating ||
+                !dataAvailable)
+            {
+                return;
+            }
+
+            int currentVersion = loadVersion;
+            int currentLifecycle = lifecycleVersion;
+
+            isRevalidating = true;
+
+            authorizationTimer.Stop();
+
+            try
+            {
+                bool authorized =
+                    await RevalidateCachedScheduleAsync(true);
+
+                if (!IsLoaded ||
+                    currentVersion != loadVersion)
+                {
+                    return;
+                }
+
+                if (scheduleRefreshRequired)
+                {
+                    scheduleRefreshRequired = false;
+
+                    await LoadAssignedSchedule();
+
+                    return;
+                }
+
+                if (!authorized)
+                {
+                    ResetScheduleData();
+
+                    return;
+                }
+
+                UpdateSummaryCards();
+                if (pendingFilterChange && dataAvailable)
+                {
+                    pendingFilterChange = false;
+
+                    FilterSchedule();
+                }
+            }
+            finally
+            {
+                if (currentLifecycle == lifecycleVersion)
+                {
+                    isRevalidating = false;
+
+                    if (IsLoaded && dataAvailable && !isLoading)
+                    {
+                        authorizationTimer.Start();
+                    }
+                }
+            }
+        }
+        private async void Refresh_Click(
     object sender,
     RoutedEventArgs e)
         {
+            if (isLoading || isRevalidating || !IsLoaded)
+            {
+                return;
+            }
+
+            int currentLifecycle = lifecycleVersion;
             authorizationTimer.Stop();
 
-            LoadAssignedSchedule();
+            await LoadAssignedSchedule();
 
-            if (dataAvailable && IsLoaded)
+            if (currentLifecycle == lifecycleVersion &&
+                dataAvailable && IsLoaded && !isLoading && !isRevalidating)
             {
                 authorizationTimer.Start();
             }
