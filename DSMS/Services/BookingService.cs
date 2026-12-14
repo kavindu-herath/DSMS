@@ -1777,6 +1777,10 @@ namespace DSMS.Services
             }
         }
 
+        public Task<DateTime> GetSriLankaDatabaseTimeAsync()
+        {
+            return Task.Run(() => GetSriLankaDatabaseTime());
+        }
 
         public List<Booking> GetMyAssignedBookings()
         {

@@ -271,7 +271,7 @@ private bool scheduleRefreshRequired;
                 cmbLessonType.IsEnabled = true;
                 cmbStatus.IsEnabled = true;
 
-                UpdateSummaryCards();
+                await UpdateSummaryCardsAsync();
 
                 FilterSchedule();
                 PageContent.Visibility = Visibility.Visible;
@@ -616,11 +616,23 @@ private bool scheduleRefreshRequired;
                     return;
                 }
 
-                UpdateSummaryCards();
+                try
+                {
+                    await UpdateSummaryCardsAsync();
+                }
+                catch (Exception ex)
+                {
+                    LogScheduleFailure(
+                        "SummaryRefresh", ex);
+
+                    txtNotice.Text =
+                        "Unable to refresh lesson summary. " +
+                        "Please select Refresh / Retry.";
+                }
+
                 if (pendingFilterChange && dataAvailable)
                 {
                     pendingFilterChange = false;
-
                     FilterSchedule();
                 }
             }
@@ -657,7 +669,7 @@ private bool scheduleRefreshRequired;
                 authorizationTimer.Start();
             }
         }
-        private void UpdateSummaryCards()
+        private async Task UpdateSummaryCardsAsync()
         {
             if (!dataAvailable)
             {
@@ -669,7 +681,9 @@ private bool scheduleRefreshRequired;
                 return;
             }
 
-            DateTime now = new BookingService().GetSriLankaDatabaseTime();
+            DateTime now =
+                await bookingService.GetSriLankaDatabaseTimeAsync();
+
             DateTime today = now.Date;
 
             txtToday.Text =
