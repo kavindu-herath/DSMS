@@ -61,7 +61,13 @@ namespace DSMS.Models
         public decimal OutstandingAmount { get; set; }
 
         public decimal TodayCollections { get; set; }
-        
+
+        public int ActivePendingPayments { get; set; }
+        public int CompletedPendingPayments { get; set; }
+
+        public decimal ActiveOutstandingAmount { get; set; }
+        public decimal CompletedOutstandingAmount { get; set; }
+
         // Instructor Dashboard Statistics
 
         public int MyStudents { get; set; }

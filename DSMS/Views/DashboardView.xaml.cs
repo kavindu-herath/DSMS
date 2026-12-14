@@ -510,13 +510,25 @@ namespace DSMS.Views
                     data.PendingPayments.ToString("D2");
 
                 card3.ToolTip =
-                    "Pending enrollments: " +
+                    "Total pending enrollments: " +
                     data.PendingPayments +
+
+                    "\nActive pending: " +
+                    data.ActivePendingPayments +
+
+                    "\nCompleted pending: " +
+                    data.CompletedPendingPayments +
 
                     "\nFully paid: " +
                     data.FullyPaidEnrollments +
 
-                    "\nOutstanding: LKR " +
+                    "\nActive outstanding: LKR " +
+                    data.ActiveOutstandingAmount.ToString("N2") +
+
+                    "\nCompleted outstanding: LKR " +
+                    data.CompletedOutstandingAmount.ToString("N2") +
+
+                    "\nTotal outstanding: LKR " +
                     data.OutstandingAmount.ToString("N2") +
 
                     "\nToday's collections: LKR " +

@@ -417,11 +417,12 @@ namespace DSMS.Services
 
             DashboardData data = new DashboardData();
 
-            DateTime today = DateTime.Today;
-
             using (var connection = db.GetConnection())
             {
                 connection.Open();
+
+                DateTime today =
+                    GetSchoolDateTime(connection).Date;
 
                 string query = @"
                     SELECT
@@ -440,6 +441,32 @@ namespace DSMS.Services
                             SUM(balances.outstanding), 0)
                             AS outstanding_amount,
 
+                        COUNT(CASE
+                            WHEN balances.enrollment_status = 'Active'
+                                 AND balances.outstanding > 0
+                            THEN 1 END)
+                            AS active_pending,
+
+                        COUNT(CASE
+                            WHEN balances.enrollment_status = 'Completed'
+                                 AND balances.outstanding > 0
+                            THEN 1 END)
+                            AS completed_pending,
+
+                        COALESCE(SUM(CASE
+                            WHEN balances.enrollment_status = 'Active'
+                            THEN balances.outstanding
+                            ELSE 0
+                        END), 0)
+                            AS active_outstanding,
+
+                        COALESCE(SUM(CASE
+                            WHEN balances.enrollment_status = 'Completed'
+                            THEN balances.outstanding
+                            ELSE 0
+                        END), 0)
+                            AS completed_outstanding,
+
                         (
                             SELECT COALESCE(SUM(amount), 0)
                             FROM payments
@@ -450,6 +477,7 @@ namespace DSMS.Services
                     (
                         SELECT
                             e.enrollment_id,
+                            e.status AS enrollment_status,
 
                             GREATEST(
                                 e.final_fee -
@@ -464,16 +492,12 @@ namespace DSMS.Services
                             SELECT
                                 enrollment_id,
                                 SUM(amount) AS total_paid
-
                             FROM payments
-
                             GROUP BY enrollment_id
-
                         ) p
-                            ON e.enrollment_id =
-                               p.enrollment_id
+                            ON e.enrollment_id = p.enrollment_id
 
-                        WHERE e.status = 'Active'
+                        WHERE e.status IN ('Active', 'Completed')
 
                     ) balances";
 
@@ -503,6 +527,18 @@ namespace DSMS.Services
                             data.TodayCollections =
                                 reader.GetDecimal(
                                     "today_collections");
+
+                            data.ActivePendingPayments =
+                                reader.GetInt32("active_pending");
+
+                            data.CompletedPendingPayments =
+                                reader.GetInt32("completed_pending");
+
+                            data.ActiveOutstandingAmount =
+                                reader.GetDecimal("active_outstanding");
+
+                            data.CompletedOutstandingAmount =
+                                reader.GetDecimal("completed_outstanding");
                         }
                     }
                 }
