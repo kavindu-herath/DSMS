@@ -369,6 +369,24 @@ namespace DSMS
                 MainContent.Content = new ExaminationsView();
             }
 
+            else if (moduleName == "Reports")
+            {
+                if (currentRole != "Admin" ||
+                    Session.CurrentUser == null ||
+                    Session.CurrentUser.GetRole() != "Admin")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new ReportsView();
+            }
+
 
             else if (moduleName == "Training Progress")
             {
