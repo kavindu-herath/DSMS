@@ -1,4 +1,3 @@
-﻿
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -7,12 +6,14 @@ using System.Windows.Input;
 using System.Windows.Media;
 using DSMS.Helpers;
 using DSMS.Views;
+using DSMS.Models;
 
 namespace DSMS
 {
     public partial class MainWindow : Window
     {
         private string currentRole = "";
+        private User loggedInUser;
 
         private readonly HashSet<string> allowedModules =
             new HashSet<string>(StringComparer.Ordinal);
@@ -34,6 +35,8 @@ namespace DSMS
             }
 
             var user = Session.CurrentUser;
+
+            loggedInUser = user;
 
             currentRole = user.GetRole();
 
@@ -153,6 +156,23 @@ namespace DSMS
                 return;
             }
 
+            if (!object.ReferenceEquals(
+                    Session.CurrentUser,
+                    loggedInUser) ||
+                Session.CurrentUser.GetRole() != currentRole)
+            {
+                MainContent.Content = null;
+
+                MessageBox.Show(
+                    "Your session has changed. Please log in again.",
+                    "Session Validation",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                ReturnToLogin();
+                return;
+            }
+
             if (!allowedModules.Contains(moduleName))
             {
                 MessageBox.Show(
@@ -176,6 +196,253 @@ namespace DSMS
 
                 MainContent.Content = dashboard;
             }
+
+            else if (moduleName == "User Management")
+            {
+                if (!Session.CurrentUser.CanManageUsers())
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new UsersView();
+            }
+
+
+            else if (moduleName == "Students")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new StudentsView();
+            }
+
+            else if (moduleName == "Instructors")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new InstructorsView();
+            }
+
+            else if (moduleName == "Vehicles")
+            {
+                if (currentRole == "Admin" ||
+                    currentRole == "Receptionist")
+                {
+                    MainContent.Content = new VehiclesView();
+                }
+                else if (currentRole == "Instructor")
+                {
+                    MainContent.Content = new MyVehiclesView();
+                }
+                else
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+            }
+
+                  else if (moduleName == "Enrollments")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new EnrollmentsView();
+            }
+
+            else if (moduleName == "Payments")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new PaymentsView();
+            }
+
+                       else if (moduleName == "Course Packages")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new PackagesView();
+            }
+            
+            else if (moduleName == "Lesson Bookings")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new BookingsView();
+            }
+
+
+            else if (moduleName == "My Schedule")
+            {
+                if (currentRole != "Instructor")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new MyScheduleView();
+            }
+
+            else if (moduleName == "My Students")
+            {
+                if (currentRole != "Instructor")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new MyStudentsView();
+            }
+
+            else if (moduleName == "Examinations")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist" &&
+                    currentRole != "Instructor")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new ExaminationsView();
+            }
+
+            else if (moduleName == "Reports")
+            {
+                if (currentRole != "Admin" ||
+                    Session.CurrentUser == null ||
+                    Session.CurrentUser.GetRole() != "Admin")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new ReportsView();
+            }
+
+
+            else if (moduleName == "Training Progress")
+            {
+                if (currentRole != "Admin" &&
+                    currentRole != "Receptionist" &&
+                    currentRole != "Instructor")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new TrainingProgressView();
+            }
+
+            else if (moduleName == "My Profile")
+            {
+                if (currentRole != "Instructor")
+                {
+                    MessageBox.Show(
+                        "Access Denied.",
+                        "Permission Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                MainContent.Content = new MyProfileView();
+            }
+
             else
             {
                 ShowPlaceholder(moduleName);

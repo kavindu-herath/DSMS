@@ -35,4 +35,323 @@ CREATE TABLE IF NOT EXISTS users (
     )
 );
 
+
+-- Student Management Table
+
+CREATE TABLE IF NOT EXISTS students
+(
+    student_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    nic VARCHAR(12) NOT NULL UNIQUE,
+    date_of_birth DATE NOT NULL,
+    gender ENUM('Male', 'Female', 'Other') NOT NULL,
+    phone VARCHAR(15) NOT NULL,
+    email VARCHAR(150),
+    address VARCHAR(255) NOT NULL,
+    registration_date DATE NOT NULL,
+    status ENUM('Active', 'Inactive')
+        NOT NULL DEFAULT 'Active'
+);
+
+
+-- Vehicle Management Table
+
+CREATE TABLE IF NOT EXISTS vehicles
+(
+    vehicle_id INT AUTO_INCREMENT PRIMARY KEY,
+    registration_number VARCHAR(30) NOT NULL UNIQUE,
+    brand VARCHAR(80) NOT NULL,
+    model VARCHAR(80) NOT NULL,
+    vehicle_category VARCHAR(30) NOT NULL,
+    transmission ENUM('Manual', 'Automatic') NOT NULL,
+    status ENUM('Available', 'Maintenance', 'Inactive')
+        NOT NULL DEFAULT 'Available'
+);
+
+-- Course Package Management Table
+
+CREATE TABLE IF NOT EXISTS packages
+(
+    package_id INT AUTO_INCREMENT PRIMARY KEY,
+    package_name VARCHAR(150) NOT NULL,
+    vehicle_category VARCHAR(30) NOT NULL,
+    transmission ENUM('Manual', 'Automatic') NOT NULL,
+    package_fee DECIMAL(10,2) NOT NULL,
+    theory_lessons INT NOT NULL,
+    practical_lessons INT NOT NULL,
+    description VARCHAR(255),
+    status ENUM('Active', 'Inactive')
+        NOT NULL DEFAULT 'Active',
+
+    CHECK (package_fee > 0),
+    CHECK (theory_lessons >= 0),
+    CHECK (practical_lessons >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Enrollment Management Table
+
+CREATE TABLE IF NOT EXISTS enrollments
+(
+    enrollment_id INT AUTO_INCREMENT PRIMARY KEY,
+
+    student_id INT NOT NULL,
+    package_id INT NOT NULL,
+
+    course_fee DECIMAL(10,2) NOT NULL,
+    discount_percent DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+    final_fee DECIMAL(10,2) NOT NULL,
+
+    theory_lessons INT NOT NULL,
+    practical_lessons INT NOT NULL,
+
+    vehicle_category VARCHAR(30) NOT NULL,
+    transmission ENUM('Manual', 'Automatic') NOT NULL,
+
+    enrollment_date DATE NOT NULL,
+
+    status ENUM('Active', 'Completed', 'Cancelled')
+        NOT NULL DEFAULT 'Active',
+
+    active_marker TINYINT GENERATED ALWAYS AS
+    (
+        CASE
+            WHEN status = 'Active' THEN 1
+            ELSE NULL
+        END
+    ) STORED,
+
+    CONSTRAINT fk_enrollment_student
+        FOREIGN KEY (student_id)
+        REFERENCES students(student_id)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT,
+
+    CONSTRAINT fk_enrollment_package
+        FOREIGN KEY (package_id)
+        REFERENCES packages(package_id)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT,
+
+    CONSTRAINT uq_active_enrollment
+        UNIQUE (student_id, package_id, active_marker),
+
+    CHECK (course_fee > 0),
+    CHECK (discount_percent BETWEEN 0 AND 100),
+    CHECK (final_fee >= 0),
+    CHECK (final_fee <= course_fee),
+    CHECK (
+        final_fee = ROUND(
+            course_fee * (1 - discount_percent / 100), 2
+        )
+    ),
+    CHECK (theory_lessons >= 0),
+    CHECK (practical_lessons >= 0)
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Lesson Booking Management Table
+
+CREATE TABLE IF NOT EXISTS bookings
+(
+    booking_id INT AUTO_INCREMENT PRIMARY KEY,
+
+    enrollment_id INT NOT NULL,
+    instructor_id INT NOT NULL,
+    vehicle_id INT NULL,
+
+    lesson_type ENUM('Theory', 'Practical')
+        NOT NULL,
+
+    booking_date DATE NOT NULL,
+
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+
+    status ENUM(
+        'Scheduled',
+        'Completed',
+        'Cancelled',
+        'Absent'
+    ) NOT NULL DEFAULT 'Scheduled',
+
+    skill_rating ENUM(
+        'Excellent',
+        'Good',
+        'Needs Improvement'
+    ) NULL,
+
+    feedback TEXT NULL,
+
+    created_at DATETIME
+        DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_booking_enrollment
+        FOREIGN KEY (enrollment_id)
+        REFERENCES enrollments(enrollment_id)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT,
+
+    CONSTRAINT fk_booking_instructor
+        FOREIGN KEY (instructor_id)
+        REFERENCES instructors(instructor_id)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT,
+
+    CONSTRAINT fk_booking_vehicle
+        FOREIGN KEY (vehicle_id)
+        REFERENCES vehicles(vehicle_id)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT,
+
+    CHECK (end_time > start_time),
+
+    CHECK (
+        TIME_TO_SEC(end_time) -
+        TIME_TO_SEC(start_time) = 3600
+    ),
+
+    CHECK (
+        (lesson_type = 'Theory'
+            AND vehicle_id IS NULL)
+        OR
+        (lesson_type = 'Practical'
+            AND vehicle_id IS NOT NULL)
+    ),
+
+    INDEX idx_booking_instructor
+        (instructor_id, booking_date, start_time),
+
+    INDEX idx_booking_vehicle
+        (vehicle_id, booking_date, start_time),
+
+    INDEX idx_booking_enrollment
+        (enrollment_id, status, lesson_type)
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Payment Management Table
+
+CREATE TABLE IF NOT EXISTS payments
+(
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+
+    enrollment_id INT NOT NULL,
+
+    amount DECIMAL(10,2) NOT NULL,
+
+    payment_method ENUM(
+        'Cash',
+        'Card',
+        'Bank Transfer'
+    ) NOT NULL,
+
+    reference_number VARCHAR(100) NULL,
+
+        unique_transaction_reference VARCHAR(100)
+        GENERATED ALWAYS AS (
+            CASE
+                WHEN payment_method IN ('Card', 'Bank Transfer')
+                THEN UPPER(TRIM(reference_number))
+                ELSE NULL
+            END
+        ) STORED,
+
+    payment_date DATE NOT NULL,
+
+    received_by_user_id INT NOT NULL,
+
+    created_at DATETIME NOT NULL
+        DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_payment_enrollment
+        FOREIGN KEY (enrollment_id)
+        REFERENCES enrollments(enrollment_id)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT,
+
+    CONSTRAINT fk_payment_user
+        FOREIGN KEY (received_by_user_id)
+        REFERENCES users(user_id)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT,
+
+    CONSTRAINT chk_payment_amount
+        CHECK (amount > 0),
+
+    CONSTRAINT chk_payment_reference
+        CHECK (
+            payment_method = 'Cash'
+            OR (
+                reference_number IS NOT NULL
+                AND CHAR_LENGTH(
+                    TRIM(reference_number)
+                ) > 0
+            )
+        ),
+
+        CONSTRAINT uq_payment_method_reference
+        UNIQUE (
+            payment_method,
+            unique_transaction_reference
+        ),
+
+    INDEX idx_payment_enrollment
+        (enrollment_id),
+
+    INDEX idx_payment_date
+        (payment_date),
+
+    INDEX idx_payment_received_by
+        (received_by_user_id)
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Run only on the intended database after backup and schema inspection.
+USE driving_school_db;
+
+-- Examination Management Table
+
+CREATE TABLE IF NOT EXISTS examinations
+(
+    examination_id INT AUTO_INCREMENT PRIMARY KEY,
+    enrollment_id INT NOT NULL,
+    exam_type ENUM('Theory', 'Practical') NOT NULL,
+    exam_date DATE NOT NULL,
+    exam_time TIME NOT NULL,
+    attempt_number INT NOT NULL DEFAULT 1,
+    status ENUM('Scheduled', 'Passed', 'Failed', 'Absent', 'Cancelled')
+        NOT NULL DEFAULT 'Scheduled',
+    remarks VARCHAR(500) NULL,
+    result_recorded_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    active_marker TINYINT GENERATED ALWAYS AS
+    (
+        CASE WHEN status IN ('Scheduled', 'Passed')
+             THEN 1 ELSE NULL END
+    ) STORED,
+
+    CONSTRAINT fk_examination_enrollment
+        FOREIGN KEY (enrollment_id) REFERENCES enrollments(enrollment_id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT uq_examination_attempt
+        UNIQUE (enrollment_id, exam_type, attempt_number),
+    CONSTRAINT uq_examination_active
+        UNIQUE (enrollment_id, exam_type, active_marker),
+    CONSTRAINT chk_examination_attempt CHECK (attempt_number > 0),
+    CONSTRAINT chk_examination_time
+        CHECK (exam_time >= '00:00:00' AND exam_time < '24:00:00'),
+    CONSTRAINT chk_examination_result CHECK (
+        (status IN ('Passed', 'Failed', 'Absent') AND result_recorded_at IS NOT NULL)
+        OR (status IN ('Scheduled', 'Cancelled') AND result_recorded_at IS NULL)
+    ),
+    INDEX idx_examination_date (exam_date, exam_time),
+    INDEX idx_examination_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DESCRIBE examinations;
+SHOW CREATE TABLE examinations;
+SHOW INDEX FROM examinations;
+
+
 SHOW TABLES;

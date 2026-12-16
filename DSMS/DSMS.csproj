@@ -104,9 +104,83 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
+    <Compile Include="Models\Booking.cs" />
+    <Compile Include="Models\DashboardData.cs" />
+    <Compile Include="Models\Examination.cs" />
+    <Compile Include="Models\Instructor.cs" />
+    <Compile Include="Models\InstructorOption.cs" />
+    <Compile Include="Models\ReportData.cs" />
+    <Compile Include="Models\Student.cs" />
+    <Compile Include="Models\Package.cs" />
+    <Compile Include="Models\Enrollment.cs" />
+    <Compile Include="Models\Payment.cs" />
+    <Compile Include="Models\StudentHistoryData.cs" />
+    <Compile Include="Models\TrainingProgress.cs" />
+    <Compile Include="Models\UserAccount.cs" />
+    <Compile Include="Models\Vehicle.cs" />
+    <Compile Include="Services\BookingService.cs" />
+    <Compile Include="Services\DashboardService.cs" />
+    <Compile Include="Services\ExaminationService.cs" />
+    <Compile Include="Services\InstructorService.cs" />
+    <Compile Include="Services\ReportService.cs" />
+    <Compile Include="Services\StudentHistoryService.cs" />
+    <Compile Include="Services\StudentService.cs" />
+    <Compile Include="Services\PackageService.cs" />
+    <Compile Include="Services\EnrollmentService.cs" />
+    <Compile Include="Services\PaymentService.cs" />
+    <Compile Include="Services\TrainingProgressService.cs" />
     <Compile Include="Services\UserService.cs" />
+    <Compile Include="Services\VehicleService.cs" />
+    <Compile Include="Views\BookingsView.xaml.cs">
+      <DependentUpon>BookingsView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\DashboardView.xaml.cs">
       <DependentUpon>DashboardView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\ExaminationsView.xaml.cs">
+      <DependentUpon>ExaminationsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\InstructorsView.xaml.cs">
+      <DependentUpon>InstructorsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\MyProfileView.xaml.cs">
+      <DependentUpon>MyProfileView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\MyScheduleView.xaml.cs">
+      <DependentUpon>MyScheduleView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\MyStudentsView.xaml.cs">
+      <DependentUpon>MyStudentsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\MyVehiclesView.xaml.cs">
+      <DependentUpon>MyVehiclesView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\PackagesView.xaml.cs">
+      <DependentUpon>PackagesView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\PaymentsView.xaml.cs">
+      <DependentUpon>PaymentsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\EnrollmentsView.xaml.cs">
+      <DependentUpon>EnrollmentsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\ReportsView.xaml.cs">
+      <DependentUpon>ReportsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\StudentHistoryWindow.xaml.cs">
+      <DependentUpon>StudentHistoryWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\StudentsView.xaml.cs">
+      <DependentUpon>StudentsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\TrainingProgressView.xaml.cs">
+      <DependentUpon>TrainingProgressView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\UsersView.xaml.cs">
+      <DependentUpon>UsersView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\VehiclesView.xaml.cs">
+      <DependentUpon>VehiclesView.xaml</DependentUpon>
     </Compile>
     <Page Include="LoginWindow.xaml">
       <SubType>Designer</SubType>
@@ -129,7 +203,71 @@
       <DependentUpon>MainWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
+    <Page Include="Views\BookingsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Views\DashboardView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\ExaminationsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\InstructorsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\MyProfileView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\MyScheduleView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\MyStudentsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\MyVehiclesView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\EnrollmentsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\PackagesView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\PaymentsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\ReportsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\StudentHistoryWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\StudentsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\TrainingProgressView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\UsersView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\VehiclesView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -166,10 +304,10 @@
     <None Include="App.config" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Database\Schema.sql.txt" />
+    <Resource Include="Database\schema.sql.txt" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Database\Demo_Admin.sql.txt" />
+    <Resource Include="Database\demo_admin.sql.txt" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

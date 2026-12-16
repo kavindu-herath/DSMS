@@ -1,5 +1,8 @@
 ﻿using System;
-using System.Collections.Generic;
+using System.ComponentModel;
+using DSMS.Helpers;
+using DSMS.Models;
+using DSMS.Services;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -36,7 +39,19 @@ namespace DSMS.Views
 
             ConfigureDashboard();
 
-            LoadSampleSchedule();
+            LoadStudentStatistics();
+
+            LoadInstructorStatistics();
+
+            LoadVehicleStatistics();
+
+            LoadTodayLessonStatistics();
+
+            LoadPaymentStatistics();
+
+            LoadMyInstructorStatistics();
+
+            LoadExaminationStatistics();
         }
 
 
@@ -50,22 +65,22 @@ namespace DSMS.Views
 
                     SetCard(
                         card1, value1, label1, icon1,
-                        "128", "Total Students",
+                        "—", "Total Students",
                         "Students", "\uE716");
 
                     SetCard(
                         card2, value2, label2, icon2,
-                        "08", "Instructors",
+                        "—", "Instructors",
                         "Instructors", "\uE77B");
 
                     SetCard(
                         card3, value3, label3, icon3,
-                        "12", "Vehicles",
+                        "—", "Vehicles",
                         "Vehicles", "\uE804");
 
                     SetCard(
                         card4, value4, label4, icon4,
-                        "16", "Today's Lessons",
+                        "—", "Today's Lessons",
                         "Lesson Bookings", "\uE787");
 
                     break;
@@ -75,22 +90,22 @@ namespace DSMS.Views
 
                     SetCard(
                         card1, value1, label1, icon1,
-                        "128", "Students",
+                        "—", "Students",
                         "Students", "\uE716");
 
                     SetCard(
                         card2, value2, label2, icon2,
-                        "16", "Today's Lessons",
+                        "—", "Today's Lessons",
                         "Lesson Bookings", "\uE787");
 
                     SetCard(
                         card3, value3, label3, icon3,
-                        "24", "Pending Payments",
+                        "—", "Pending Payments",
                         "Payments", "\uE8C7");
 
                     SetCard(
                         card4, value4, label4, icon4,
-                        "08", "Upcoming Exams",
+                        "—", "Upcoming Exams",
                         "Examinations", "\uE9F9");
 
                     break;
@@ -100,22 +115,22 @@ namespace DSMS.Views
 
                     SetCard(
                         card1, value1, label1, icon1,
-                        "18", "My Students",
+                        "—", "My Students",
                         "My Students", "\uE716");
 
                     SetCard(
                         card2, value2, label2, icon2,
-                        "06", "Today's Lessons",
+                        "—", "Today's Lessons",
                         "My Schedule", "\uE787");
 
                     SetCard(
                         card3, value3, label3, icon3,
-                        "42", "Completed Lessons",
+                        "—", "Completed Lessons",
                         "Training Progress", "\uE73E");
 
                     SetCard(
                         card4, value4, label4, icon4,
-                        "03", "Upcoming Exams",
+                        "—", "Upcoming Exams",
                         "Examinations", "\uE9F9");
 
 
@@ -159,57 +174,635 @@ namespace DSMS.Views
         }
 
 
-        // Temporary Sample Schedule Data
-
-        private void LoadSampleSchedule()
+        // Load only the statistics supported by the current database.
+        private void LoadStudentStatistics()
         {
-            List<LessonPreview> lessons =
-                new List<LessonPreview>();
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
 
-            lessons.Add(new LessonPreview
+            if (Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != currentRole)
             {
-                StudentName = "Kamal Perera",
-                Time = "09:00 AM",
-                LessonType = "Practical",
-                Status = "Scheduled"
-            });
-
-            lessons.Add(new LessonPreview
-            {
-                StudentName = "Nimal Silva",
-                Time = "10:00 AM",
-                LessonType = "Theory",
-                Status = "Completed"
-            });
-
-            lessons.Add(new LessonPreview
-            {
-                StudentName = "Sahan Fernando",
-                Time = "11:00 AM",
-                LessonType = "Practical",
-                Status = "Scheduled"
-            });
-
-            if (currentRole != "Instructor")
-            {
-                lessons.Add(new LessonPreview
-                {
-                    StudentName = "Amaya Perera",
-                    Time = "01:00 PM",
-                    LessonType = "Practical",
-                    Status = "Scheduled"
-                });
-
-                lessons.Add(new LessonPreview
-                {
-                    StudentName = "Dinuka Rajapaksha",
-                    Time = "02:00 PM",
-                    LessonType = "Theory",
-                    Status = "Scheduled"
-                });
+                txtDataStatus.Text = "Statistics unavailable";
+                return;
             }
 
-            dgSchedule.ItemsSource = lessons;
+            if (currentRole != "Admin" && currentRole != "Receptionist")
+            {
+                txtDataStatus.Text = "Assigned statistics pending";
+                return;
+            }
+
+            try
+            {
+                DashboardService service = new DashboardService();
+                DashboardData data = service.GetStudentStatistics();
+                value1.Text = data.TotalStudents.ToString("D2");
+                card1.ToolTip = "Active students: " + data.ActiveStudents
+                    + " | Inactive students: " + data.InactiveStudents;
+                txtDataStatus.Text = "Students: live | Other metrics: pending";
+            }
+            catch (Exception ex)
+            {
+                value1.Text = "—";
+                txtDataStatus.Text = "Student statistics unavailable";
+                System.Diagnostics.Debug.WriteLine(ex);
+                MessageBox.Show("Unable to load student statistics. Check the database connection and schema.",
+                    "Dashboard", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        // Load Instructor Statistics
+
+        private void LoadInstructorStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Admin")
+                return;
+
+            value2.Text = "—";
+            card2.ToolTip = null;
+
+            if (Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != currentRole)
+            {
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetInstructorStatistics();
+
+                value2.Text =
+                    data.TotalInstructors.ToString("D2");
+
+                card2.ToolTip =
+                    "Active instructors: " +
+                    data.ActiveInstructors +
+                    " | Inactive instructors: " +
+                    data.InactiveInstructors;
+
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Instructors: live" +
+                    " | Other metrics: pending";
+            }
+            catch (Exception ex)
+            {
+                value2.Text = "—";
+                card2.ToolTip = null;
+
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Instructors: unavailable";
+
+                System.Diagnostics.Debug.WriteLine(ex);
+
+                MessageBox.Show(
+                    "Unable to load instructor statistics. " +
+                    "Check the database connection.",
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+        // Load Vehicle Statistics
+
+        private void LoadVehicleStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Admin")
+                return;
+
+            value3.Text = "—";
+            card3.ToolTip = null;
+
+            if (Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != currentRole)
+            {
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetVehicleStatistics();
+
+                value3.Text =
+                    data.TotalVehicles.ToString("D2");
+
+                card3.ToolTip =
+                    "Available: " +
+                    data.AvailableVehicles +
+                    " | Maintenance: " +
+                    data.MaintenanceVehicles +
+                    " | Inactive: " +
+                    data.InactiveVehicles;
+            }
+            catch (Exception ex)
+            {
+                value3.Text = "—";
+                card3.ToolTip = null;
+
+                System.Diagnostics.Debug.WriteLine(ex);
+
+                MessageBox.Show(
+                    "Unable to load vehicle statistics. " +
+                    "Check the database connection.",
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
+            txtDataStatus.Text =
+                "Students: " +
+                (value1.Text == "—"
+                    ? "unavailable" : "live") +
+                " | Instructors: " +
+                (value2.Text == "—"
+                    ? "unavailable" : "live") +
+                " | Vehicles: " +
+                (value3.Text == "—"
+                    ? "unavailable" : "live") +
+                " | Other metrics: pending";
+        }
+
+        // Load Today's Lessons and Schedule
+
+        private void LoadTodayLessonStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Admin" &&
+                currentRole != "Receptionist")
+            {
+                txtScheduleStatus.Text =
+                    "Assigned schedule integration pending.";
+
+                return;
+            }
+
+            // Admin uses card 4.
+            // Receptionist uses card 2.
+
+            TextBlock lessonValue =
+                currentRole == "Admin"
+                    ? value4 : value2;
+
+            Button lessonCard =
+                currentRole == "Admin"
+                    ? card4 : card2;
+
+            lessonValue.Text = "—";
+            lessonCard.ToolTip = null;
+
+            dgSchedule.ItemsSource = null;
+
+            txtScheduleStatus.Text =
+                "Loading today's schedule...";
+
+            if (Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != currentRole)
+            {
+                txtScheduleStatus.Text =
+                    "Schedule unavailable. Access denied.";
+
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetTodayLessonStatistics();
+
+                lessonValue.Text =
+                    data.TodayLessons.ToString("D2");
+
+                lessonCard.ToolTip =
+                    "Scheduled: " +
+                    data.ScheduledLessons +
+                    " | Completed: " +
+                    data.CompletedLessons +
+                    " | Absent: " +
+                    data.AbsentLessons +
+                    " | Cancelled: " +
+                    data.CancelledLessons;
+
+                dgSchedule.ItemsSource =
+                    data.TodaySchedule;
+
+                txtScheduleStatus.Text =
+                    data.TodaySchedule.Count == 0
+                    ? "No lessons scheduled for today."
+                    : data.TodaySchedule.Count +
+                      " booking records for today.";
+            }
+            catch (Exception ex)
+            {
+                lessonValue.Text = "—";
+                lessonCard.ToolTip = null;
+
+                dgSchedule.ItemsSource = null;
+
+                txtScheduleStatus.Text =
+                    "Unable to load today's schedule.";
+
+                System.Diagnostics.Debug.WriteLine(
+                    ex.GetType().Name);
+
+                MessageBox.Show(
+                    "Unable to load today's lesson statistics. " +
+                    "Check the database connection.",
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
+            if (currentRole == "Admin")
+            {
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Instructors: " +
+                    (value2.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Vehicles: " +
+                    (value3.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Lessons: " +
+                    (value4.Text == "—"
+                        ? "unavailable" : "live");
+            }
+            else
+            {
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Lessons: " +
+                    (value2.Text == "—"
+                        ? "unavailable" : "live") +
+                    " | Other metrics: pending";
+            }
+        }
+
+        // Load Payment Statistics
+
+        private void LoadPaymentStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Receptionist")
+                return;
+
+            value3.Text = "—";
+            card3.ToolTip = null;
+
+            if (Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != currentRole)
+            {
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetPaymentStatistics();
+
+                value3.Text =
+                    data.PendingPayments.ToString("D2");
+
+                card3.ToolTip =
+                    "Pending enrollments: " +
+                    data.PendingPayments +
+
+                    "\nFully paid: " +
+                    data.FullyPaidEnrollments +
+
+                    "\nOutstanding: LKR " +
+                    data.OutstandingAmount.ToString("N2") +
+
+                    "\nToday's collections: LKR " +
+                    data.TodayCollections.ToString("N2");
+            }
+            catch (Exception ex)
+            {
+                value3.Text = "—";
+                card3.ToolTip = null;
+
+                System.Diagnostics.Debug.WriteLine(
+                    ex.GetType().Name);
+
+                MessageBox.Show(
+                    "Unable to load payment statistics. " +
+                    "Check the database connection.",
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
+            txtDataStatus.Text =
+                "Students: " +
+                (value1.Text == "—"
+                    ? "unavailable" : "live") +
+
+                " | Lessons: " +
+                (value2.Text == "—"
+                    ? "unavailable" : "live") +
+
+                " | Payments: " +
+                (value3.Text == "—"
+                    ? "unavailable" : "live") +
+
+                " | Exams: pending";
+        }
+
+        // Load Instructor Dashboard Statistics
+
+        private void LoadMyInstructorStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Instructor")
+                return;
+
+            value1.Text = "—";
+            value2.Text = "—";
+            value3.Text = "—";
+
+            card1.ToolTip = null;
+            card2.ToolTip = null;
+            card3.ToolTip = null;
+
+            dgSchedule.ItemsSource = null;
+
+            txtScheduleStatus.Text =
+                "Loading assigned lessons...";
+
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            if (instructor == null ||
+                instructor.GetRole() != currentRole ||
+                instructor.InstructorId <= 0)
+            {
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                txtScheduleStatus.Text =
+                    "Access denied.";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetMyInstructorStatistics();
+
+                value1.Text =
+                    data.MyStudents.ToString("D2");
+
+                value2.Text =
+                    data.TodayLessons.ToString("D2");
+
+                value3.Text =
+                    data.MyCompletedLessons.ToString("D2");
+
+                card1.ToolTip =
+                    "Active assigned students: " +
+                    data.MyStudents;
+
+                card2.ToolTip =
+                    "Scheduled: " +
+                    data.ScheduledLessons +
+
+                    " | Completed: " +
+                    data.CompletedLessons +
+
+                    " | Absent: " +
+                    data.AbsentLessons +
+
+                    " | Cancelled: " +
+                    data.CancelledLessons;
+
+                card3.ToolTip =
+                    "Total completed assigned lessons: " +
+                    data.MyCompletedLessons;
+
+                dgSchedule.ItemsSource =
+                    data.TodaySchedule;
+
+                txtScheduleStatus.Text =
+                    data.TodaySchedule.Count == 0
+                    ? "No assigned lessons for today."
+                    : data.TodaySchedule.Count +
+                      " assigned booking records for today.";
+
+                txtDataStatus.Text =
+                    "My Students: live" +
+                    " | Lessons: live" +
+                    " | Completed: live" +
+                    " | Exams: pending";
+            }
+            catch (Exception ex)
+            {
+                value1.Text = "—";
+                value2.Text = "—";
+                value3.Text = "—";
+
+                card1.ToolTip = null;
+                card2.ToolTip = null;
+                card3.ToolTip = null;
+
+                dgSchedule.ItemsSource = null;
+
+                txtDataStatus.Text =
+                    "Assigned statistics unavailable";
+
+                txtScheduleStatus.Text =
+                    ex is UnauthorizedAccessException
+                    ? "Access denied."
+                    : "Unable to load assigned lessons.";
+
+                System.Diagnostics.Debug.WriteLine(
+                    ex.GetType().Name);
+
+                MessageBox.Show(
+                    ex is UnauthorizedAccessException
+                    ? "An active instructor account is required."
+                    : "Unable to load instructor statistics. " +
+                      "Check the database connection.",
+
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+        // Load Examination Dashboard Statistics
+
+        private void LoadExaminationStatistics()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (currentRole != "Receptionist" &&
+                currentRole != "Instructor")
+            {
+                return;
+            }
+
+            value4.Text = "—";
+            card4.ToolTip = null;
+
+            User user = Session.CurrentUser;
+
+            if (user == null ||
+                user.GetRole() != currentRole)
+            {
+                txtDataStatus.Text =
+                    "Statistics unavailable";
+
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData data =
+                    service.GetExaminationStatistics();
+
+                if (!object.ReferenceEquals(
+                    Session.CurrentUser, user))
+                {
+                    throw new UnauthorizedAccessException(
+                        "Session access has changed.");
+                }
+
+                value4.Text =
+                    data.UpcomingExams.ToString("D2");
+
+                card4.ToolTip =
+                    "Upcoming examinations: " +
+                    data.UpcomingExams +
+
+                    "\nTheory examinations: " +
+                    data.UpcomingTheoryExams +
+
+                    "\nPractical examinations: " +
+                    data.UpcomingPracticalExams +
+
+                    "\nRemaining exams today: " +
+                    data.TodayExams;
+
+                if (currentRole == "Instructor")
+                {
+                    card4.ToolTip +=
+                        "\nAssigned enrollments only.";
+                }
+            }
+            catch (Exception ex)
+            {
+                value4.Text = "—";
+                card4.ToolTip = null;
+
+                System.Diagnostics.Debug.WriteLine(
+                    "[Dashboard Exams] " +
+                    ex.GetType().Name);
+
+                MessageBox.Show(
+                    ex is UnauthorizedAccessException
+                    ? "Examination statistics access denied."
+                    : "Unable to load examination statistics. " +
+                      "Check the database connection.",
+
+                    "Dashboard",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
+            if (currentRole == "Receptionist")
+            {
+                txtDataStatus.Text =
+                    "Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Lessons: " +
+                    (value2.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Payments: " +
+                    (value3.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Exams: " +
+                    (value4.Text == "—"
+                        ? "unavailable" : "live");
+            }
+            else
+            {
+                txtDataStatus.Text =
+                    "My Students: " +
+                    (value1.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Lessons: " +
+                    (value2.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Completed: " +
+                    (value3.Text == "—"
+                        ? "unavailable" : "live") +
+
+                    " | Exams: " +
+                    (value4.Text == "—"
+                        ? "unavailable" : "live");
+            }
         }
 
 
@@ -232,17 +825,5 @@ namespace DSMS.Views
         }
 
 
-        // Temporary UI Preview Model
-
-        public class LessonPreview
-        {
-            public string StudentName { get; set; }
-
-            public string Time { get; set; }
-
-            public string LessonType { get; set; }
-
-            public string Status { get; set; }
-        }
     }
 }
