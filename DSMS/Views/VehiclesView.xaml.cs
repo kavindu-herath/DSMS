@@ -2,6 +2,7 @@
 using DSMS.Models;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,7 +12,7 @@ namespace DSMS.Views
 {
     public partial class VehiclesView : UserControl
     {
-       
+
         private List<Vehicle> vehicles = new List<Vehicle>();
 
         private readonly VehicleService vehicleService = new VehicleService();
@@ -19,7 +20,7 @@ namespace DSMS.Views
         private bool refreshing;
         private Vehicle editingVehicle;
         private bool statusOnly;
-        
+
 
         public VehiclesView()
         {
@@ -37,6 +38,18 @@ namespace DSMS.Views
             return initialized &&
                    Session.CurrentUser != null &&
                    Session.CurrentUser.GetRole() == "Admin";
+        }
+
+        private static void LogTechnicalError(string operation, Exception ex)
+        {
+            try
+            {
+                Trace.TraceError("VehiclesView {0} failed: {1}", operation, ex);
+            }
+            catch
+            {
+                // Logging must not interrupt error handling.
+            }
         }
 
         private void UserControl_Loaded(
@@ -72,6 +85,7 @@ namespace DSMS.Views
             }
             catch (Exception ex)
             {
+                LogTechnicalError("Load vehicles", ex);
                 vehicles.Clear();
 
                 initialized = false;
@@ -93,7 +107,7 @@ namespace DSMS.Views
                     "Unable to load vehicle records.";
 
                 MessageBox.Show(
-                    "Unable to load vehicles.\n\nError: " + ex.Message,
+                    "Unable to load vehicle records. Please refresh and try again.",
                     "Database Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
@@ -422,8 +436,9 @@ namespace DSMS.Views
             }
             catch (Exception ex)
             {
+                LogTechnicalError("Save vehicle", ex);
                 MessageBox.Show(
-                    "Unable to save vehicle changes.",
+                    "Unable to save vehicle changes. Please check the details and try again.",
                     "Database Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
@@ -448,3 +463,4 @@ namespace DSMS.Views
         }
     }
 }
+

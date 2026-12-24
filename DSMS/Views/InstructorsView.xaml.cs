@@ -6,6 +6,7 @@ using Org.BouncyCastle.Asn1.Cmp;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -29,6 +30,18 @@ namespace DSMS.Views
         private bool CanEdit()
         {
             return Session.CurrentUser != null && Session.CurrentUser.GetRole() == "Admin";
+        }
+
+        private static void LogTechnicalError(string operation, Exception ex)
+        {
+            try
+            {
+                Trace.TraceError("InstructorsView {0} failed: {1}", operation, ex);
+            }
+            catch
+            {
+                // Logging must not interrupt error handling.
+            }
         }
 
         private void UserControl_Loaded(object sender, RoutedEventArgs e)
@@ -84,6 +97,7 @@ namespace DSMS.Views
 
             catch (Exception ex)
             {
+                LogTechnicalError("Load instructors", ex);
                 instructors.Clear();
                 ApplyFilters();
 
@@ -98,7 +112,7 @@ namespace DSMS.Views
                 initialized = false;
 
                 MessageBox.Show(
-                    "Unable to load instructors.\n\nError: " + ex.Message,
+                    "Unable to load instructor records. Please refresh and try again.",
                     "Database Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
@@ -252,15 +266,18 @@ namespace DSMS.Views
                 else
                     instructorService.UpdateInstructor(instructor);
             }
-            catch (MySql.Data.MySqlClient.MySqlException)
+            catch (MySql.Data.MySqlClient.MySqlException ex)
             {
-                MessageBox.Show("Unable to save instructor. Check the database connection and try again.", "Database Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                LogTechnicalError("Save instructor", ex);
+                MessageBox.Show("Unable to save instructor changes. Please check the connection and try again.", "Database Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 btnSave.IsEnabled = CanEdit();
                 return;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, action, MessageBoxButton.OK, MessageBoxImage.Warning);
+                LogTechnicalError("Save instructor", ex);
+                MessageBox.Show("Unable to save instructor changes. Please review the details and try again.",
+                    action, MessageBoxButton.OK, MessageBoxImage.Warning);
                 btnSave.IsEnabled = CanEdit();
                 return;
             }
@@ -305,16 +322,19 @@ namespace DSMS.Views
             {
                 instructorService.ChangeInstructorStatus(selected.InstructorId, oldStatus, newStatus);
             }
-            catch (MySql.Data.MySqlClient.MySqlException)
+            catch (MySql.Data.MySqlClient.MySqlException ex)
             {
-                MessageBox.Show("Unable to update instructor status. Check the database connection.",
+                LogTechnicalError("Update instructor status", ex);
+                MessageBox.Show("Unable to update instructor status. Please check the connection and try again.",
                     "Database Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 LoadInstructors();
                 return;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "Status Change", MessageBoxButton.OK, MessageBoxImage.Warning);
+                LogTechnicalError("Update instructor status", ex);
+                MessageBox.Show("Unable to update instructor status. Please refresh and try again.",
+                    "Status Change", MessageBoxButton.OK, MessageBoxImage.Warning);
                 LoadInstructors();
                 return;
             }
@@ -330,3 +350,4 @@ namespace DSMS.Views
         }
     }
 }
+
