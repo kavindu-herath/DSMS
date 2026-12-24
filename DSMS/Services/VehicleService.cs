@@ -187,10 +187,10 @@ using (var authorizationCommand =
                         AND b.lesson_type = 'Practical'
                         AND b.status = 'Scheduled'
                     AND (
-                    b.booking_date > CURRENT_DATE()
+                         b.booking_date > DATE(UTC_TIMESTAMP() + INTERVAL 330 MINUTE)
                     OR (
-                        b.booking_date = CURRENT_DATE()
-                        AND b.end_time > CURRENT_TIME()
+                        booking_date = DATE(UTC_TIMESTAMP() + INTERVAL 330 MINUTE)
+                        AND end_time > TIME(UTC_TIMESTAMP() + INTERVAL 330 MINUTE)
                     )
                 )
                     ORDER BY v.registration_number";
@@ -435,8 +435,19 @@ using (var authorizationCommand =
 
                         if (rows == 0)
                         {
-                            throw new InvalidOperationException(
-                                "Vehicle not found or no changes were made.");
+                            using (var check = new MySqlCommand(
+                                "SELECT COUNT(*) FROM vehicles WHERE vehicle_id = @id",
+                                connection))
+                            {
+                                check.Parameters.AddWithValue(
+                                    "@id", vehicle.VehicleId);
+
+                                if (Convert.ToInt32(check.ExecuteScalar()) == 0)
+                                {
+                                    throw new InvalidOperationException(
+                                        "Vehicle not found. Please refresh and try again.");
+                                }
+                            }
                         }
                     }
                     catch (MySqlException ex)
@@ -452,10 +463,11 @@ using (var authorizationCommand =
                 }
             }
         }
+
         public void ChangeVehicleStatus(
-    int vehicleId,
-    string expectedStatus,
-    string newStatus)
+            int vehicleId,
+            string expectedStatus,
+            string newStatus)
         {
             EnsureAdmin();
 
@@ -491,34 +503,122 @@ using (var authorizationCommand =
             {
                 connection.Open();
 
-                string query = @"
-            UPDATE vehicles
-            SET status = @newStatus
-            WHERE vehicle_id = @id
-            AND status = @expectedStatus";
-
-                using (var command =
-                    new MySqlCommand(query, connection))
+                using (var transaction = connection.BeginTransaction())
                 {
-                    command.Parameters.AddWithValue(
-                        "@newStatus", newStatus);
-
-                    command.Parameters.AddWithValue(
-                        "@id", vehicleId);
-
-                    command.Parameters.AddWithValue(
-                        "@expectedStatus", expectedStatus);
-
-                    int rows = command.ExecuteNonQuery();
-
-                    if (rows == 0)
+                    try
                     {
-                        throw new InvalidOperationException(
-                            "Vehicle status has changed or vehicle was not found. Reopen Vehicles and try again.");
+                        // Lock the vehicle row
+                        const string lockSql = @"
+                    SELECT status
+                    FROM vehicles
+                    WHERE vehicle_id = @id
+                    FOR UPDATE";
+
+                        string currentStatus;
+
+                        using (var lockCommand =
+                            new MySqlCommand(
+                                lockSql, connection, transaction))
+                        {
+                            lockCommand.Parameters.AddWithValue(
+                                "@id", vehicleId);
+
+                            object result = lockCommand.ExecuteScalar();
+
+                            if (result == null)
+                            {
+                                throw new InvalidOperationException(
+                                    "Vehicle not found. Please refresh and try again.");
+                            }
+
+                            currentStatus = Convert.ToString(result);
+                        }
+
+                        if (currentStatus != expectedStatus)
+                        {
+                            throw new InvalidOperationException(
+                                "Vehicle status has changed. Please refresh and try again.");
+                        }
+
+                        // Check upcoming practical bookings
+                        if (newStatus == "Maintenance" ||
+                            newStatus == "Inactive")
+                        {
+                            const string checkBookingSql = @"
+                        SELECT COUNT(*)
+                        FROM bookings
+                        WHERE vehicle_id = @vehicleId
+                          AND lesson_type = 'Practical'
+                          AND status = 'Scheduled'
+                          AND (
+                              booking_date >
+                                  DATE(UTC_TIMESTAMP() + INTERVAL 330 MINUTE)
+                              OR (
+                                  booking_date =
+                                      DATE(UTC_TIMESTAMP() + INTERVAL 330 MINUTE)
+                                  AND end_time >
+                                      TIME(UTC_TIMESTAMP() + INTERVAL 330 MINUTE)
+                              )
+                          )";
+
+                            using (var checkCommand =
+                                new MySqlCommand(
+                                    checkBookingSql, connection, transaction))
+                            {
+                                checkCommand.Parameters.AddWithValue(
+                                    "@vehicleId", vehicleId);
+
+                                int scheduledBookings = Convert.ToInt32(
+                                    checkCommand.ExecuteScalar());
+
+                                if (scheduledBookings > 0)
+                                {
+                                    throw new InvalidOperationException(
+                                        "Cannot change vehicle status. This vehicle has upcoming scheduled practical bookings.");
+                                }
+                            }
+                        }
+
+                        // Update vehicle status
+                        const string updateSql = @"
+                    UPDATE vehicles
+                    SET status = @newStatus
+                    WHERE vehicle_id = @id
+                    AND status = @expectedStatus";
+
+                        using (var updateCommand =
+                            new MySqlCommand(
+                                updateSql, connection, transaction))
+                        {
+                            updateCommand.Parameters.AddWithValue(
+                                "@newStatus", newStatus);
+
+                            updateCommand.Parameters.AddWithValue(
+                                "@id", vehicleId);
+
+                            updateCommand.Parameters.AddWithValue(
+                                "@expectedStatus", expectedStatus);
+
+                            int rows = updateCommand.ExecuteNonQuery();
+
+                            if (rows != 1)
+                            {
+                                throw new InvalidOperationException(
+                                    "Vehicle status update failed. Please refresh and try again.");
+                            }
+                        }
+
+                        transaction.Commit();
+                    }
+                    catch
+                    {
+                        transaction.Rollback();
+                        throw;
                     }
                 }
             }
         }
+
 
     }
 }

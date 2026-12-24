@@ -45,6 +45,30 @@ namespace DSMS.Views
             LoadInstructors();
         }
 
+
+        private void Refresh_Click(object sender, RoutedEventArgs e)
+        {
+            string role = Session.CurrentUser?.GetRole();
+
+            if (role != "Admin" && role != "Receptionist")
+            {
+                return;
+            }
+
+            btnRefresh.IsEnabled = false;
+            txtDataNotice.Text = "Refreshing instructor records...";
+
+            try
+            {
+                LoadInstructors();
+            }
+            finally
+            {
+                btnRefresh.IsEnabled = true;
+            }
+        }
+
+
         private void LoadInstructors()
         {
             try
@@ -57,18 +81,29 @@ namespace DSMS.Views
                 btnAdd.IsEnabled = CanEdit();
                 ApplyFilters();
             }
-            catch (Exception)
+
+            catch (Exception ex)
             {
                 instructors.Clear();
                 ApplyFilters();
-                txtTotal.Text = txtActive.Text = txtInactive.Text = "—";
+
+                txtTotal.Text = "—";
+                txtActive.Text = "—";
+                txtInactive.Text = "—";
+
                 txtResults.Text = "Records unavailable";
-                txtDataNotice.Text = "Unable to load instructor records. Reopen this module to retry.";
+                txtDataNotice.Text = "Unable to load instructor records. Please refresh and try again.";
+
                 btnAdd.IsEnabled = false;
                 initialized = false;
-                MessageBox.Show("Unable to load instructors. Check the MySQL connection and table structure.",
-                    "Database Error", MessageBoxButton.OK, MessageBoxImage.Error);
+
+                MessageBox.Show(
+                    "Unable to load instructors.\n\nError: " + ex.Message,
+                    "Database Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
             }
+
         }
 
         private void Filter_Changed(object sender, RoutedEventArgs e)

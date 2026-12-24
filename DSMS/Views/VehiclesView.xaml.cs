@@ -70,7 +70,7 @@ namespace DSMS.Views
                 txtDataNotice.Text =
                     "Vehicle records loaded from database.";
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 vehicles.Clear();
 
@@ -93,10 +93,30 @@ namespace DSMS.Views
                     "Unable to load vehicle records.";
 
                 MessageBox.Show(
-                    "Unable to load vehicles. Check the database connection.",
+                    "Unable to load vehicles.\n\nError: " + ex.Message,
                     "Database Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
+            }
+        }
+        private void Refresh_Click(object sender, RoutedEventArgs e)
+        {
+            if (!CanView())
+            {
+                return;
+            }
+
+            btnRefresh.IsEnabled = false;
+            txtDataNotice.Text = "Refreshing vehicle records...";
+
+            try
+            {
+                initialized = false;
+                LoadVehicles();
+            }
+            finally
+            {
+                btnRefresh.IsEnabled = true;
             }
         }
         private void RefreshView()
@@ -400,7 +420,7 @@ namespace DSMS.Views
             {
                 ShowValidation(ex.Message);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 MessageBox.Show(
                     "Unable to save vehicle changes.",

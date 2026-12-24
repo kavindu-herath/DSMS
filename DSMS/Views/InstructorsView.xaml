@@ -90,13 +90,38 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,8,14">
+
             <DockPanel LastChildFill="True" Margin="0,0,0,18">
-                <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Background="{StaticResource Yellow}" x:Name="btnAdd" Content="+ New Instructor" Click="Add_Click" VerticalAlignment="Center"/>
+                <StackPanel DockPanel.Dock="Right"
+                Orientation="Horizontal"
+                VerticalAlignment="Center">
+
+                    <Button x:Name="btnRefresh"
+                Style="{StaticResource Action}"
+                Content="↻ Refresh"
+                Margin="0,0,6,0"
+                Click="Refresh_Click"/>
+
+                    <Button x:Name="btnAdd"
+                Style="{StaticResource Action}"
+                Background="{StaticResource Yellow}"
+                Content="+ New Instructor"
+                Click="Add_Click"/>
+                </StackPanel>
+
                 <StackPanel>
-                    <TextBlock Text="Instructor Management" FontSize="27" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
-                    <TextBlock Text="Manage instructors, qualifications and availability." Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Text="Instructor Management"
+                   FontSize="27"
+                   FontWeight="Bold"
+                   Foreground="{StaticResource Ink}"/>
+
+                    <TextBlock Text="Manage instructors, qualifications and availability."
+                   Foreground="{StaticResource Muted}"
+                   Margin="0,4,0,0"
+                   TextWrapping="Wrap"/>
                 </StackPanel>
             </DockPanel>
+
             <UniformGrid Columns="3" Margin="0,0,0,17">
                 <Border CornerRadius="14" Background="{StaticResource Yellow}" Padding="15" Margin="0,0,8,0">
                     <StackPanel>
