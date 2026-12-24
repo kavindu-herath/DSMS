@@ -818,18 +818,107 @@ private bool scheduleRefreshRequired;
                     feedbackBox.Clear();
                 }
             };
+StackPanel buttonPanel = new StackPanel
+{
+    Orientation = Orientation.Horizontal,
+    HorizontalAlignment = HorizontalAlignment.Right
+};
 
-            Button closeButton = new Button
-            {
-                Content = "Close",
-                Width = 90,
-                Height = 32,
-                HorizontalAlignment = HorizontalAlignment.Right
-            };
+Button saveButton = new Button
+{
+    Content = "Save Attendance",
+    Width = 125,
+    Height = 32,
+    Margin = new Thickness(0, 0, 10, 0)
+};
 
-            closeButton.Click += (s, args) => dialog.Close();
+saveButton.Click += async (s, args) =>
+{
+    if (!CanViewSchedule() ||
+        !dataAvailable ||
+        isLoading ||
+        isRevalidating)
+    {
+        MessageBox.Show(
+            "Your session or schedule is no longer valid. Please refresh and try again.",
+            "Attendance",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
+        return;
+    }
 
-            panel.Children.Add(closeButton);
+    if (statusCombo.SelectedItem == null)
+    {
+        MessageBox.Show(
+            "Please select an attendance status.",
+            "Validation",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
+        return;
+    }
+
+    string status = statusCombo.SelectedItem.ToString();
+    string skillRating = null;
+    string feedback = null;
+
+    if (status == "Completed")
+    {
+        if (ratingCombo.SelectedItem == null)
+        {
+            MessageBox.Show(
+                "Please select a skill rating.",
+                "Validation",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        skillRating = ratingCombo.SelectedItem.ToString();
+        feedback = feedbackBox.Text.Trim();
+    }
+
+    try
+    {
+        bookingService.UpdateAttendance(
+            selectedBooking.BookingId,
+            status,
+            skillRating,
+            feedback);
+
+        dialog.Close();
+
+        MessageBox.Show(
+            "Attendance updated successfully.",
+            "Success",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+
+        await LoadAssignedSchedule();
+    }
+    catch (Exception ex)
+    {
+        MessageBox.Show(
+            ex.Message,
+            "Unable to Update Attendance",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
+    }
+};
+
+        Button closeButton = new Button
+        {
+            Content = "Close",
+            Width = 90,
+            Height = 32
+        };
+
+        closeButton.Click += (s, args) => dialog.Close();
+
+        buttonPanel.Children.Add(saveButton);
+        buttonPanel.Children.Add(closeButton);
+
+        panel.Children.Add(buttonPanel);
+
 
             dialog.Content = panel;
             dialog.ShowDialog();
