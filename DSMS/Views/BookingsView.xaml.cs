@@ -746,82 +746,91 @@ namespace DSMS.Views
         {
             MessageBox.Show(message, "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-        private void MarkCompleted_Click(object sender, RoutedEventArgs e)
+        private void AttendanceStatus_Changed(object sender, SelectionChangedEventArgs e)
         {
-            Booking booking = dgBookings.SelectedItem as Booking;
-
-            if (booking == null)
-            {
-                Warn("Please select a booking first.");
-                return;
-            }
-
-            ComboBoxItem ratingItem = cmbSkillRating.SelectedItem as ComboBoxItem;
-            if (ratingItem == null)
-            {
-                Warn("Please select a skill rating.");
-                return;
-            }
-
-            string rating = ratingItem.Content.ToString();
-            string feedback = txtAttendanceFeedback.Text.Trim();
-
-            if (MessageBox.Show(
-                "Mark this lesson as Completed?",
-                "Confirm Attendance",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (cmbAttendanceStatus == null || cmbSkillRating == null || btnSaveAttendance == null)
                 return;
 
-            try
-            {
-                bookingService.UpdateAttendance(
-                    booking.BookingId,
-                    "Completed",
-                    rating,
-                    feedback);
+            ComboBoxItem statusItem = cmbAttendanceStatus.SelectedItem as ComboBoxItem;
+            string status = statusItem == null ? null : statusItem.Content.ToString();
+            bool isCompleted = status == "Completed";
+            bool isValidStatus = isCompleted || status == "Absent";
 
-                MessageBox.Show(
-                    "Attendance marked as Completed successfully.",
-                    "Attendance Updated",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+            cmbSkillRating.IsEnabled = isCompleted;
 
-                LoadBookings();
-            }
-            catch (Exception ex)
+            if (!isCompleted)
             {
-                Warn(ex.Message);
+                cmbSkillRating.SelectedIndex = -1;
+                txtAttendanceFeedback.Clear();
             }
+
+            Booking booking = dgBookings == null ? null : dgBookings.SelectedItem as Booking;
+            bool canSave = initialized && bookingDataLoaded &&
+                Session.CurrentUser != null &&
+                Session.CurrentUser.GetRole() == "Receptionist" &&
+                booking != null && booking.Status == "Scheduled" && isValidStatus;
+
+            btnSaveAttendance.IsEnabled = canSave;
         }
 
-        private void MarkAbsent_Click(object sender, RoutedEventArgs e)
+        private void SaveAttendance_Click(object sender, RoutedEventArgs e)
         {
-            Booking booking = dgBookings.SelectedItem as Booking;
-
-            if (booking == null)
+            if (!initialized || !bookingDataLoaded || Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != "Receptionist")
             {
-                Warn("Please select a booking first.");
+                Warn("Only Receptionists can update attendance from this screen.");
                 return;
             }
 
-            if (MessageBox.Show(
-                "Mark this student as Absent?",
-                "Confirm Attendance",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            Booking booking = dgBookings.SelectedItem as Booking;
+            if (booking == null || booking.Status != "Scheduled")
+            {
+                Warn("Please select a scheduled booking first.");
+                return;
+            }
+
+            ComboBoxItem statusItem = cmbAttendanceStatus.SelectedItem as ComboBoxItem;
+            string status = statusItem == null ? null : statusItem.Content.ToString();
+            if (status != "Completed" && status != "Absent")
+            {
+                Warn("Please select Completed or Absent as the attendance status.");
+                return;
+            }
+
+            string rating = null;
+            string feedback = null;
+            if (status == "Completed")
+            {
+                ComboBoxItem ratingItem = cmbSkillRating.SelectedItem as ComboBoxItem;
+                if (ratingItem == null)
+                {
+                    Warn("Please select a skill rating for a completed lesson.");
+                    return;
+                }
+
+                rating = ratingItem.Content.ToString();
+                feedback = txtAttendanceFeedback.Text.Trim();
+            }
+
+            string confirmationText = status == "Completed"
+                ? "Mark this lesson as Completed?\n\nSkill Rating: " + rating
+                : "Mark this student as Absent?\n\nSkill rating and feedback will be cleared.";
+
+            MessageBoxImage confirmationIcon = status == "Absent"
+                ? MessageBoxImage.Warning
+                : MessageBoxImage.Question;
+
+            if (MessageBox.Show(confirmationText, "Confirm Attendance",
+                MessageBoxButton.YesNo, confirmationIcon, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
 
+            btnSaveAttendance.IsEnabled = false;
             try
             {
-                bookingService.UpdateAttendance(
-                    booking.BookingId,
-                    "Absent",
-                    null,
-                    null);
+                bookingService.UpdateAttendance(booking.BookingId, status, rating, feedback);
 
                 MessageBox.Show(
-                    "Attendance marked as Absent successfully.",
+                    "Attendance marked as " + status + " successfully.",
                     "Attendance Updated",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -831,6 +840,10 @@ namespace DSMS.Views
             catch (Exception ex)
             {
                 Warn(ex.Message);
+            }
+            finally
+            {
+                AttendanceStatus_Changed(null, null);
             }
         }
 
