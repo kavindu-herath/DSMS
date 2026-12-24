@@ -314,6 +314,17 @@
                                 Binding="{Binding Status}"
                                 Width="*"/>
 
+                                <DataGridTemplateColumn Header="Attendance" Width="1.2*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Mark Attendance"
+                                                    Padding="10,5"
+                                                    Margin="3"
+                                                    Click="MarkAttendance_Click"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
                         </DataGrid.Columns>
 
                     </DataGrid>

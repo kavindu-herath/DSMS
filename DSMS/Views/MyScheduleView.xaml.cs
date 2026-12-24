@@ -708,6 +708,134 @@ private bool scheduleRefreshRequired;
                     b.Status == "Cancelled")
                 .ToString();
         }
+        private void MarkAttendance_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            if (!CanViewSchedule() ||
+                !dataAvailable ||
+                isLoading ||
+                isRevalidating)
+            {
+                return;
+            }
+
+            Button button = sender as Button;
+
+            if (button == null)
+                return;
+
+            Booking selectedBooking =
+                button.DataContext as Booking;
+
+            if (selectedBooking == null)
+                return;
+            Window dialog = new Window
+            {
+                Title = "Mark Attendance",
+                Width = 420,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize,
+                Owner = Window.GetWindow(this),
+                Background = System.Windows.Media.Brushes.White
+            };
+
+            StackPanel panel = new StackPanel
+            {
+                Margin = new Thickness(25)
+            };
+
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Attendance Status",
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+
+            ComboBox statusCombo = new ComboBox
+            {
+                Height = 32,
+                Margin = new Thickness(0, 0, 0, 18)
+            };
+
+            statusCombo.Items.Add("Completed");
+            statusCombo.Items.Add("Absent");
+
+            panel.Children.Add(statusCombo);
+
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Skill Rating",
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+
+            ComboBox ratingCombo = new ComboBox
+            {
+                Height = 32,
+                IsEnabled = false,
+                Margin = new Thickness(0, 0, 0, 18)
+            };
+
+            ratingCombo.Items.Add("Excellent");
+            ratingCombo.Items.Add("Good");
+            ratingCombo.Items.Add("Needs Improvement");
+
+            panel.Children.Add(ratingCombo);
+
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Instructor Feedback",
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+
+            TextBox feedbackBox = new TextBox
+            {
+                Height = 85,
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                IsEnabled = false,
+                Margin = new Thickness(0, 0, 0, 20)
+            };
+
+            panel.Children.Add(feedbackBox);
+
+            statusCombo.SelectionChanged += (s, args) =>
+            {
+                bool completed =
+                    statusCombo.SelectedItem != null &&
+                    statusCombo.SelectedItem.ToString() == "Completed";
+
+                ratingCombo.IsEnabled = completed;
+                feedbackBox.IsEnabled = completed;
+
+                if (!completed)
+                {
+                    ratingCombo.SelectedIndex = -1;
+                    feedbackBox.Clear();
+                }
+            };
+
+            Button closeButton = new Button
+            {
+                Content = "Close",
+                Width = 90,
+                Height = 32,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            closeButton.Click += (s, args) => dialog.Close();
+
+            panel.Children.Add(closeButton);
+
+            dialog.Content = panel;
+            dialog.ShowDialog();
+
+        }
+
         private static void LogScheduleFailure(
             string operation,
             Exception ex)
