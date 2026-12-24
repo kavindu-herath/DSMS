@@ -128,7 +128,8 @@
                         <TextBlock Text="Attendance Status"
                    Style="{StaticResource FieldLabel}"/>
 
-                        <ComboBox x:Name="cmbAttendanceStatus">
+                        <ComboBox x:Name="cmbAttendanceStatus"
+                                  SelectionChanged="AttendanceStatus_Changed">
                             <ComboBoxItem Content="Completed"/>
                             <ComboBoxItem Content="Absent"/>
                         </ComboBox>
@@ -136,7 +137,7 @@
                         <TextBlock Text="Skill Rating (Required for Completed)"
                    Style="{StaticResource FieldLabel}"/>
 
-                        <ComboBox x:Name="cmbSkillRating">
+                        <ComboBox x:Name="cmbSkillRating" IsEnabled="False">
                             <ComboBoxItem Content="Excellent"/>
                             <ComboBoxItem Content="Good"/>
                             <ComboBoxItem Content="Needs Improvement"/>
@@ -153,21 +154,13 @@
                  Padding="8"/>
 
                         <WrapPanel HorizontalAlignment="Right"
-                   Margin="0,14,0,0">
-
-                            <Button x:Name="btnMarkCompleted"
-                    Content="Mark Completed"
-                    Style="{StaticResource Action}"
-                    Background="#FACC15"
-                    Margin="0,0,8,0"
-                    Click="MarkCompleted_Click"/>
-
-                            <Button x:Name="btnMarkAbsent"
-                    Content="Mark Absent"
-                    Style="{StaticResource Action}"
-                    Background="#FDE5E5"
-                    Click="MarkAbsent_Click"/>
-
+                                   Margin="0,14,0,0">
+                            <Button x:Name="btnSaveAttendance"
+                                    Content="Save Attendance"
+                                    Style="{StaticResource Action}"
+                                    Background="#FACC15"
+                                    Click="SaveAttendance_Click"
+                                    IsEnabled="False"/>
                         </WrapPanel>
                     </StackPanel>
                 </Border>
@@ -438,3 +431,4 @@ SelectionChanged="BookingSelection_Changed">
         </StackPanel>
     </ScrollViewer>
 </UserControl>
+
