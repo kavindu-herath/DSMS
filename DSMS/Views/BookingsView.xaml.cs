@@ -857,10 +857,7 @@ namespace DSMS.Views
                 // Recalculate availability after both success and failure.
                 AttendanceStatus_Changed(null, null);
             }
-            finally
-            {
-                AttendanceStatus_Changed(null, null);
-            }
+            
         }
 
         public class PreviewSlot
