@@ -525,11 +525,41 @@ namespace DSMS.Views
         private void BookingSelection_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (btnReschedule == null || btnCancelBooking == null) return;
+
             Booking booking = dgBookings.SelectedItem as Booking;
-            bool canModify = initialized && bookingDataLoaded && CanManageBookings() && CanRescheduleBooking(booking);
+
+            bool canModify = initialized && bookingDataLoaded &&
+                CanManageBookings() && CanRescheduleBooking(booking);
+
             btnReschedule.IsEnabled = canModify;
             btnCancelBooking.IsEnabled = canModify;
+
             CloseRescheduleEditor();
+
+            if (AttendanceEditor != null)
+            {
+                bool showAttendance = initialized &&
+                        bookingDataLoaded &&
+                        Session.CurrentUser != null &&
+                        Session.CurrentUser.GetRole() == "Receptionist" &&
+                        booking != null &&
+                        booking.Status == "Scheduled";
+
+                AttendanceEditor.Visibility = showAttendance
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+
+                if (showAttendance)
+                {
+                    txtAttendanceBooking.Text =
+                        "Booking ID: " + booking.BookingId +
+                        " | Student: " + booking.StudentName;
+
+                    cmbAttendanceStatus.SelectedIndex = -1;
+                    cmbSkillRating.SelectedIndex = -1;
+                    txtAttendanceFeedback.Clear();
+                }
+            }
         }
 
         private void Reschedule_Click(object sender, RoutedEventArgs e)
@@ -715,6 +745,93 @@ namespace DSMS.Views
         private void Warn(string message)
         {
             MessageBox.Show(message, "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        private void MarkCompleted_Click(object sender, RoutedEventArgs e)
+        {
+            Booking booking = dgBookings.SelectedItem as Booking;
+
+            if (booking == null)
+            {
+                Warn("Please select a booking first.");
+                return;
+            }
+
+            ComboBoxItem ratingItem = cmbSkillRating.SelectedItem as ComboBoxItem;
+            if (ratingItem == null)
+            {
+                Warn("Please select a skill rating.");
+                return;
+            }
+
+            string rating = ratingItem.Content.ToString();
+            string feedback = txtAttendanceFeedback.Text.Trim();
+
+            if (MessageBox.Show(
+                "Mark this lesson as Completed?",
+                "Confirm Attendance",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                bookingService.UpdateAttendance(
+                    booking.BookingId,
+                    "Completed",
+                    rating,
+                    feedback);
+
+                MessageBox.Show(
+                    "Attendance marked as Completed successfully.",
+                    "Attendance Updated",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                LoadBookings();
+            }
+            catch (Exception ex)
+            {
+                Warn(ex.Message);
+            }
+        }
+
+        private void MarkAbsent_Click(object sender, RoutedEventArgs e)
+        {
+            Booking booking = dgBookings.SelectedItem as Booking;
+
+            if (booking == null)
+            {
+                Warn("Please select a booking first.");
+                return;
+            }
+
+            if (MessageBox.Show(
+                "Mark this student as Absent?",
+                "Confirm Attendance",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                bookingService.UpdateAttendance(
+                    booking.BookingId,
+                    "Absent",
+                    null,
+                    null);
+
+                MessageBox.Show(
+                    "Attendance marked as Absent successfully.",
+                    "Attendance Updated",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                LoadBookings();
+            }
+            catch (Exception ex)
+            {
+                Warn(ex.Message);
+            }
         }
 
         public class PreviewSlot

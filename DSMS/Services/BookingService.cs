@@ -2088,6 +2088,201 @@ namespace DSMS.Services
             return bookings;
         }
 
+        public void UpdateAttendance(
+            int bookingId,
+            string status,
+            string skillRating,
+            string feedback)
+        {
+            if (Session.CurrentUser == null)
+            {
+                throw new UnauthorizedAccessException(
+                    "Please log in first.");
+            }
+
+            string role = Session.CurrentUser.GetRole();
+
+            InstructorUser instructor =
+                Session.CurrentUser as InstructorUser;
+
+            if (role != "Receptionist" &&
+                role != "Instructor")
+            {
+                throw new UnauthorizedAccessException(
+                    "You do not have permission to update attendance.");
+            }
+
+            if (role == "Instructor" &&
+                (instructor == null ||
+                 instructor.InstructorId <= 0))
+            {
+                throw new UnauthorizedAccessException(
+                    "Invalid instructor session.");
+            }
+
+            if (bookingId <= 0)
+            {
+                throw new ArgumentException(
+                    "Invalid booking ID.");
+            }
+
+            if (status != "Completed" && status != "Absent")
+            {
+                throw new ArgumentException(
+                    "Attendance status must be Completed or Absent.");
+            }
+
+            if (status == "Completed")
+            {
+                if (skillRating != "Excellent" &&
+                    skillRating != "Good" &&
+                    skillRating != "Needs Improvement")
+                {
+                    throw new ArgumentException(
+                        "A valid skill rating is required.");
+                }
+            }
+            else
+            {
+                skillRating = null;
+                feedback = null;
+            }
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                using (var transaction = connection.BeginTransaction())
+                {
+                    try
+                    {
+                        int assignedInstructorId;
+                        string currentStatus;
+                        DateTime bookingDate;
+                        TimeSpan endTime;
+
+                        const string selectSql = @"
+                    SELECT instructor_id, status,
+                           booking_date, end_time
+                    FROM bookings
+                    WHERE booking_id = @bookingId
+                    FOR UPDATE";
+
+                        using (var command =
+                            new MySqlCommand(
+                                selectSql, connection, transaction))
+                        {
+                            command.Parameters.AddWithValue(
+                                "@bookingId", bookingId);
+
+                            using (var reader = command.ExecuteReader())
+                            {
+                                if (!reader.Read())
+                                {
+                                    throw new InvalidOperationException(
+                                        "Booking not found.");
+                                }
+
+                                assignedInstructorId =
+                                    reader.GetInt32("instructor_id");
+
+                                currentStatus =
+                                    reader.GetString("status");
+
+                                bookingDate =
+                                    reader.GetDateTime("booking_date");
+
+                                endTime =
+                                    (TimeSpan)reader["end_time"];
+                            }
+                        }
+
+                        if (role == "Instructor" &&
+                            instructor.InstructorId !=
+                            assignedInstructorId)
+                        {
+                            throw new UnauthorizedAccessException(
+                                "You can only update your assigned bookings.");
+                        }
+
+                        if (currentStatus != "Scheduled")
+                        {
+                            throw new InvalidOperationException(
+                                "Attendance can only be updated for scheduled bookings.");
+                        }
+
+                        DateTime databaseNow;
+
+                        const string timeSql = @"
+                    SELECT DATE_ADD(
+                        UTC_TIMESTAMP(),
+                        INTERVAL 330 MINUTE
+                    )";
+
+                        using (var command =
+                            new MySqlCommand(
+                                timeSql, connection, transaction))
+                        {
+                            databaseNow = Convert.ToDateTime(
+                                command.ExecuteScalar());
+                        }
+
+                        DateTime lessonEnd =
+                            bookingDate.Date.Add(endTime);
+
+                        if (lessonEnd > databaseNow)
+                        {
+                            throw new InvalidOperationException(
+                                "Attendance cannot be updated before the lesson ends.");
+                        }
+
+                        const string updateSql = @"
+                    UPDATE bookings
+                    SET status = @status,
+                        skill_rating = @skillRating,
+                        feedback = @feedback
+                    WHERE booking_id = @bookingId
+                    AND status = 'Scheduled'";
+
+                        using (var command =
+                            new MySqlCommand(
+                                updateSql, connection, transaction))
+                        {
+                            command.Parameters.AddWithValue(
+                                "@status", status);
+
+                            command.Parameters.AddWithValue(
+                                "@skillRating",
+                                (object)skillRating ?? DBNull.Value);
+
+                            command.Parameters.AddWithValue(
+                                "@feedback",
+                                (object)feedback ?? DBNull.Value);
+
+                            command.Parameters.AddWithValue(
+                                "@bookingId", bookingId);
+
+                            int affectedRows = command.ExecuteNonQuery();
+
+                            if (affectedRows != 1)
+                            {
+                                throw new InvalidOperationException(
+                                    "Attendance update failed. Please refresh and try again.");
+                            }
+                        }
+
+                        transaction.Commit();
+                    }
+                    catch
+                    {
+                        transaction.Rollback();
+                        throw;
+                    }
+                }
+            }
+        }
+
+
 
 
     }
