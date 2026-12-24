@@ -532,8 +532,11 @@ namespace DSMS.Services
             {
                 connection.Open();
 
+                data.SchoolDateTime =
+                    GetSchoolDateTime(connection);
+
                 DateTime today =
-                    GetSchoolDateTime(connection).Date;
+                    data.SchoolDateTime.Date;
 
                 using (var transaction =
                     connection.BeginTransaction(

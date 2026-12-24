@@ -528,6 +528,67 @@
                     </StackPanel>
                 </Border>
 
+
+                <!-- Instructor Next Lesson Card -->
+                <Border x:Name="pnlNextLesson"
+        Grid.Column="0"
+        Background="#FFF8D9"
+        BorderBrush="#F0D875"
+        BorderThickness="1"
+        CornerRadius="12"
+        Padding="16"
+        Margin="0,0,8,0"
+        Visibility="Collapsed">
+
+                    <StackPanel>
+                        <Grid Margin="0,0,0,16">
+                            <TextBlock Text="NEXT LESSON"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       Foreground="#806400"/>
+
+                            <TextBlock Text="&#xE823;"
+                       FontFamily="Segoe MDL2 Assets"
+                       FontSize="17"
+                       Foreground="#A17B00"
+                       HorizontalAlignment="Right"/>
+                        </Grid>
+
+                        <TextBlock x:Name="txtNextLessonTime"
+                   Text="No upcoming lesson"
+                   FontSize="22"
+                   FontWeight="Bold"
+                   Foreground="#25282C"
+                   TextWrapping="Wrap"/>
+
+                        <TextBlock x:Name="txtNextLessonStudent"
+                   Text="No student assigned"
+                   FontSize="14"
+                   FontWeight="SemiBold"
+                   Foreground="#404249"
+                   Margin="0,12,0,4"/>
+
+                        <TextBlock x:Name="txtNextLessonType"
+                   Text="Lesson details"
+                   FontSize="12"
+                   Foreground="#747780"
+                   TextWrapping="Wrap"/>
+
+                        <Border Background="#FFFFFF"
+                CornerRadius="7"
+                Padding="8,5"
+                HorizontalAlignment="Left"
+                Margin="0,14,0,0">
+                            <TextBlock x:Name="txtNextLessonStatus"
+                       Text="Scheduled"
+                       FontSize="10"
+                       FontWeight="SemiBold"
+                       Foreground="#806400"/>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+
                 <!-- Today's schedule -->
                 <Border Grid.Column="1"
                         Background="White"
@@ -541,6 +602,7 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0" Margin="0,0,0,6">
@@ -563,12 +625,14 @@
                         </Grid>
 
                         <TextBlock x:Name="txtScheduleStatus"
-                                   Grid.Row="1"
-                                   Text="Loading today's schedule..."
-                                   Foreground="#92959D"
-                                   FontSize="10"
-                                   Margin="0,0,0,5"
-                                   TextWrapping="Wrap"/>
+                           Grid.Row="3"
+                           Text="Loading today's schedule..."
+                           Foreground="#92959D"
+                           FontSize="10"
+                           Margin="0,8,0,0"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"/>
 
                         <Border Grid.Row="2"
                                 BorderBrush="#ECEEF0"
@@ -589,6 +653,7 @@
                                       GridLinesVisibility="Horizontal"
                                       HorizontalGridLinesBrush="#ECEEF0"
                                       SelectionMode="Single"
+                                      MinHeight="150"
                                       FontSize="10"
                                       MaxHeight="190">
                                 <DataGrid.Columns>
@@ -683,6 +748,7 @@
                   GridLinesVisibility="Horizontal"
                   HorizontalGridLinesBrush="#ECEEF0"
                   FontSize="10"
+                  MinHeight="150"
                   MaxHeight="190">
 
                             <DataGrid.Columns>
@@ -707,6 +773,7 @@
                    Foreground="#92959D"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
+                   Margin="0,40,0,0"
                    Visibility="Collapsed"
                    IsHitTestVisible="False"
                    Panel.ZIndex="1"/>

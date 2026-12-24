@@ -1,4 +1,5 @@
 ﻿
+using System;
 using System.Collections.Generic;
 
 namespace DSMS.Models
@@ -41,6 +42,9 @@ namespace DSMS.Models
         // Instructor Dashboard Statistics
         public int MyStudents { get; set; }
         public int MyCompletedLessons { get; set; }
+
+        // Authoritative Sri Lankan Database Date and Time
+        public DateTime SchoolDateTime { get; set; }
 
         // Examination Statistics
         public int UpcomingExams { get; set; }
