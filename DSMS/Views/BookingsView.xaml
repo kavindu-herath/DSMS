@@ -431,3 +431,4 @@ SelectionChanged="BookingSelection_Changed">
         </StackPanel>
     </ScrollViewer>
 </UserControl>
+

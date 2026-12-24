@@ -839,7 +839,23 @@ namespace DSMS.Views
             }
             catch (Exception ex)
             {
-                Warn(ex.Message);
+                try
+                {
+                    Trace.TraceError("Attendance update failed for booking {0}: {1}",
+                        booking.BookingId, ex);
+                }
+                catch
+                {
+                    // Logging must not interrupt attendance error handling.
+                }
+
+                Warn("Unable to save attendance. Please refresh the bookings and try again. " +
+                    "If the problem continues, contact the system administrator.");
+            }
+            finally
+            {
+                // Recalculate availability after both success and failure.
+                AttendanceStatus_Changed(null, null);
             }
             finally
             {
