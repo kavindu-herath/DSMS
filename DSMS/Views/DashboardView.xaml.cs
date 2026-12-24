@@ -785,6 +785,47 @@ namespace DSMS.Views
                 DashboardData data =
                     service.GetMyInstructorStatistics();
 
+                // Show Next Lesson Card for Instructor
+                pnlNextLesson.Visibility = Visibility.Visible;
+
+                var nextLesson = data.TodaySchedule
+                    .Where(b =>
+                        b.Status == "Scheduled" &&
+                        b.BookingDate.Date.Add(b.StartTime)
+                            > data.SchoolDateTime)
+                    .OrderBy(b =>
+                        b.BookingDate.Date.Add(b.StartTime))
+                    .FirstOrDefault();
+
+                if (nextLesson != null)
+                {
+                    txtNextLessonTime.Text =
+                        nextLesson.StartTime.ToString(@"hh\:mm");
+
+                    txtNextLessonStudent.Text =
+                        nextLesson.StudentName;
+
+                    txtNextLessonType.Text =
+                        nextLesson.LessonType;
+
+                    txtNextLessonStatus.Text =
+                        nextLesson.Status;
+                }
+                else
+                {
+                    txtNextLessonTime.Text =
+                        "No more lessons today";
+
+                    txtNextLessonStudent.Text =
+                        "You're all caught up!";
+
+                    txtNextLessonType.Text =
+                        "No upcoming scheduled lessons.";
+
+                    txtNextLessonStatus.Text =
+                        "No upcoming lessons";
+                }
+
                 value1.Text =
                     data.MyStudents.ToString("D2");
 
