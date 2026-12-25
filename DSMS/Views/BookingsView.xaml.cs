@@ -525,11 +525,41 @@ namespace DSMS.Views
         private void BookingSelection_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (btnReschedule == null || btnCancelBooking == null) return;
+
             Booking booking = dgBookings.SelectedItem as Booking;
-            bool canModify = initialized && bookingDataLoaded && CanManageBookings() && CanRescheduleBooking(booking);
+
+            bool canModify = initialized && bookingDataLoaded &&
+                CanManageBookings() && CanRescheduleBooking(booking);
+
             btnReschedule.IsEnabled = canModify;
             btnCancelBooking.IsEnabled = canModify;
+
             CloseRescheduleEditor();
+
+            if (AttendanceEditor != null)
+            {
+                bool showAttendance = initialized &&
+                        bookingDataLoaded &&
+                        Session.CurrentUser != null &&
+                        Session.CurrentUser.GetRole() == "Receptionist" &&
+                        booking != null &&
+                        booking.Status == "Scheduled";
+
+                AttendanceEditor.Visibility = showAttendance
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+
+                if (showAttendance)
+                {
+                    txtAttendanceBooking.Text =
+                        "Booking ID: " + booking.BookingId +
+                        " | Student: " + booking.StudentName;
+
+                    cmbAttendanceStatus.SelectedIndex = -1;
+                    cmbSkillRating.SelectedIndex = -1;
+                    txtAttendanceFeedback.Clear();
+                }
+            }
         }
 
         private void Reschedule_Click(object sender, RoutedEventArgs e)
@@ -715,6 +745,119 @@ namespace DSMS.Views
         private void Warn(string message)
         {
             MessageBox.Show(message, "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        private void AttendanceStatus_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (cmbAttendanceStatus == null || cmbSkillRating == null || btnSaveAttendance == null)
+                return;
+
+            ComboBoxItem statusItem = cmbAttendanceStatus.SelectedItem as ComboBoxItem;
+            string status = statusItem == null ? null : statusItem.Content.ToString();
+            bool isCompleted = status == "Completed";
+            bool isValidStatus = isCompleted || status == "Absent";
+
+            cmbSkillRating.IsEnabled = isCompleted;
+
+            if (!isCompleted)
+            {
+                cmbSkillRating.SelectedIndex = -1;
+                txtAttendanceFeedback.Clear();
+            }
+
+            Booking booking = dgBookings == null ? null : dgBookings.SelectedItem as Booking;
+            bool canSave = initialized && bookingDataLoaded &&
+                Session.CurrentUser != null &&
+                Session.CurrentUser.GetRole() == "Receptionist" &&
+                booking != null && booking.Status == "Scheduled" && isValidStatus;
+
+            btnSaveAttendance.IsEnabled = canSave;
+        }
+
+        private void SaveAttendance_Click(object sender, RoutedEventArgs e)
+        {
+            if (!initialized || !bookingDataLoaded || Session.CurrentUser == null ||
+                Session.CurrentUser.GetRole() != "Receptionist")
+            {
+                Warn("Only Receptionists can update attendance from this screen.");
+                return;
+            }
+
+            Booking booking = dgBookings.SelectedItem as Booking;
+            if (booking == null || booking.Status != "Scheduled")
+            {
+                Warn("Please select a scheduled booking first.");
+                return;
+            }
+
+            ComboBoxItem statusItem = cmbAttendanceStatus.SelectedItem as ComboBoxItem;
+            string status = statusItem == null ? null : statusItem.Content.ToString();
+            if (status != "Completed" && status != "Absent")
+            {
+                Warn("Please select Completed or Absent as the attendance status.");
+                return;
+            }
+
+            string rating = null;
+            string feedback = null;
+            if (status == "Completed")
+            {
+                ComboBoxItem ratingItem = cmbSkillRating.SelectedItem as ComboBoxItem;
+                if (ratingItem == null)
+                {
+                    Warn("Please select a skill rating for a completed lesson.");
+                    return;
+                }
+
+                rating = ratingItem.Content.ToString();
+                feedback = txtAttendanceFeedback.Text.Trim();
+            }
+
+            string confirmationText = status == "Completed"
+                ? "Mark this lesson as Completed?\n\nSkill Rating: " + rating
+                : "Mark this student as Absent?\n\nSkill rating and feedback will be cleared.";
+
+            MessageBoxImage confirmationIcon = status == "Absent"
+                ? MessageBoxImage.Warning
+                : MessageBoxImage.Question;
+
+            if (MessageBox.Show(confirmationText, "Confirm Attendance",
+                MessageBoxButton.YesNo, confirmationIcon, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+
+            btnSaveAttendance.IsEnabled = false;
+            try
+            {
+                bookingService.UpdateAttendance(booking.BookingId, status, rating, feedback);
+
+                MessageBox.Show(
+                    "Attendance marked as " + status + " successfully.",
+                    "Attendance Updated",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                LoadBookings();
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    Trace.TraceError("Attendance update failed for booking {0}: {1}",
+                        booking.BookingId, ex);
+                }
+                catch
+                {
+                    // Logging must not interrupt attendance error handling.
+                }
+
+                Warn("Unable to save attendance. Please refresh the bookings and try again. " +
+                    "If the problem continues, contact the system administrator.");
+            }
+            finally
+            {
+                // Recalculate availability after both success and failure.
+                AttendanceStatus_Changed(null, null);
+            }
+            
         }
 
         public class PreviewSlot

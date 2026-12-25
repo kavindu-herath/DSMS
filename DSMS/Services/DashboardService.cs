@@ -532,8 +532,11 @@ namespace DSMS.Services
             {
                 connection.Open();
 
+                data.SchoolDateTime =
+                    GetSchoolDateTime(connection);
+
                 DateTime today =
-                    GetSchoolDateTime(connection).Date;
+                    data.SchoolDateTime.Date;
 
                 using (var transaction =
                     connection.BeginTransaction(
@@ -1043,6 +1046,364 @@ namespace DSMS.Services
             return data;
         }
 
+        public DashboardData GetEnrollmentChartData()
+        {
+            User user = Session.CurrentUser;
+
+            if (user == null || user.UserId <= 0)
+                throw new UnauthorizedAccessException("Access denied.");
+
+            string role = user.GetRole();
+
+            if (role != "Admin" && role != "Receptionist")
+                throw new UnauthorizedAccessException("Access denied.");
+
+            DashboardData data = new DashboardData();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                // Verify that the current account is still active.
+                string accessSql = @"
+            SELECT COUNT(*)
+            FROM users
+            WHERE user_id = @userId
+              AND role = @role
+              AND status = 'Active';";
+
+                using (var accessCommand = new MySqlCommand(accessSql, connection))
+                {
+                    accessCommand.Parameters.AddWithValue("@userId", user.UserId);
+                    accessCommand.Parameters.AddWithValue("@role", role);
+
+                    if (Convert.ToInt32(accessCommand.ExecuteScalar()) != 1)
+                        throw new UnauthorizedAccessException("Account access denied.");
+                }
+
+                string sql = @"
+            SELECT status, COUNT(*) AS total
+            FROM students
+            GROUP BY status;";
+
+                using (var command = new MySqlCommand(sql, connection))
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        data.EnrollmentChartData.Add(new DashboardChartPoint
+                        {
+                            Label = reader["status"].ToString(),
+                            Value = Convert.ToInt32(reader["total"])
+                        });
+                    }
+                }
+            }
+
+            if (!ReferenceEquals(Session.CurrentUser, user))
+                throw new UnauthorizedAccessException("Session changed. Please log in again.");
+
+            return data;
+        }
+
+        public DashboardData GetTrainingProgressChartData()
+        {
+            User user = Session.CurrentUser;
+
+            if (user == null || user.UserId <= 0)
+                throw new UnauthorizedAccessException("Access denied.");
+
+            string role = user.GetRole();
+
+            if (role != "Admin" && role != "Receptionist")
+                throw new UnauthorizedAccessException("Access denied.");
+
+            DashboardData data = new DashboardData();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string accessSql = @"
+            SELECT COUNT(*)
+            FROM users
+            WHERE user_id = @userId
+              AND role = @role
+              AND status = 'Active';";
+
+                using (var accessCommand = new MySqlCommand(accessSql, connection))
+                {
+                    accessCommand.Parameters.AddWithValue("@userId", user.UserId);
+                    accessCommand.Parameters.AddWithValue("@role", role);
+
+                    if (Convert.ToInt32(accessCommand.ExecuteScalar()) != 1)
+                        throw new UnauthorizedAccessException("Account access denied.");
+                }
+
+                string sql = @"
+            SELECT
+                (
+                    SELECT COALESCE(SUM(e.theory_lessons), 0)
+                    FROM enrollments e
+                    WHERE e.status = 'Active'
+                ) AS required_theory,
+
+                (
+                    SELECT COALESCE(SUM(e.practical_lessons), 0)
+                    FROM enrollments e
+                    WHERE e.status = 'Active'
+                ) AS required_practical,
+
+                (
+                    SELECT COUNT(*)
+                    FROM bookings b
+                    INNER JOIN enrollments e
+                        ON e.enrollment_id = b.enrollment_id
+                    WHERE e.status = 'Active'
+                      AND b.lesson_type = 'Theory'
+                      AND b.status = 'Completed'
+                ) AS completed_theory,
+
+                (
+                    SELECT COUNT(*)
+                    FROM bookings b
+                    INNER JOIN enrollments e
+                        ON e.enrollment_id = b.enrollment_id
+                    WHERE e.status = 'Active'
+                      AND b.lesson_type = 'Practical'
+                      AND b.status = 'Completed'
+                ) AS completed_practical;";
+
+                using (var command = new MySqlCommand(sql, connection))
+                using (var reader = command.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        int requiredTheory =
+                            Convert.ToInt32(reader["required_theory"]);
+
+                        int requiredPractical =
+                            Convert.ToInt32(reader["required_practical"]);
+
+                        int completedTheory =
+                            Convert.ToInt32(reader["completed_theory"]);
+
+                        int completedPractical =
+                            Convert.ToInt32(reader["completed_practical"]);
+
+                        data.TrainingProgressChartData.Add(
+                            new DashboardChartPoint
+                            {
+                                Label = "Completed Theory",
+                                Value = completedTheory
+                            });
+
+                        data.TrainingProgressChartData.Add(
+                            new DashboardChartPoint
+                            {
+                                Label = "Remaining Theory",
+                                Value = Math.Max(0, requiredTheory - completedTheory)
+                            });
+
+                        data.TrainingProgressChartData.Add(
+                            new DashboardChartPoint
+                            {
+                                Label = "Completed Practical",
+                                Value = completedPractical
+                            });
+
+                        data.TrainingProgressChartData.Add(
+                            new DashboardChartPoint
+                            {
+                                Label = "Remaining Practical",
+                                Value = Math.Max(0, requiredPractical - completedPractical)
+                            });
+                    }
+                }
+            }
+
+            if (!ReferenceEquals(Session.CurrentUser, user))
+                throw new UnauthorizedAccessException(
+                    "Session changed. Please log in again.");
+
+            return data;
+        }
+
+        public DashboardData GetPaymentChartData()
+        {
+            User user = Session.CurrentUser;
+
+            if (user == null || user.UserId <= 0)
+                throw new UnauthorizedAccessException("Access denied.");
+
+            string role = user.GetRole();
+
+            if (role != "Admin" && role != "Receptionist")
+                throw new UnauthorizedAccessException("Access denied.");
+
+            DashboardData data = new DashboardData();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string accessSql = @"
+            SELECT COUNT(*)
+            FROM users
+            WHERE user_id = @userId
+              AND role = @role
+              AND status = 'Active';";
+
+                using (var accessCommand = new MySqlCommand(accessSql, connection))
+                {
+                    accessCommand.Parameters.AddWithValue("@userId", user.UserId);
+                    accessCommand.Parameters.AddWithValue("@role", role);
+
+                    if (Convert.ToInt32(accessCommand.ExecuteScalar()) != 1)
+                        throw new UnauthorizedAccessException("Account access denied.");
+                }
+
+                string sql = @"
+            SELECT
+                COUNT(CASE
+                    WHEN balance <= 0 THEN 1
+                END) AS fully_paid,
+                COUNT(CASE
+                    WHEN balance > 0 THEN 1
+                END) AS pending
+            FROM
+            (
+                SELECT
+                    e.enrollment_id,
+                    GREATEST(
+                        e.final_fee - COALESCE(SUM(p.amount), 0),
+                        0
+                    ) AS balance
+                FROM enrollments e
+                LEFT JOIN payments p
+                    ON p.enrollment_id = e.enrollment_id
+                WHERE e.status = 'Active'
+                GROUP BY e.enrollment_id, e.final_fee
+            ) AS payment_summary;";
+
+                using (var command = new MySqlCommand(sql, connection))
+                using (var reader = command.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        data.PaymentChartData.Add(new DashboardChartPoint
+                        {
+                            Label = "Fully Paid",
+                            Value = Convert.ToInt32(reader["fully_paid"])
+                        });
+
+                        data.PaymentChartData.Add(new DashboardChartPoint
+                        {
+                            Label = "Pending",
+                            Value = Convert.ToInt32(reader["pending"])
+                        });
+                    }
+                }
+            }
+
+            if (!ReferenceEquals(Session.CurrentUser, user))
+                throw new UnauthorizedAccessException(
+                    "Session changed. Please log in again.");
+
+            return data;
+        }
+
+        public DashboardData GetMonthlyRegistrationChartData()
+        {
+            User user = Session.CurrentUser;
+
+            if (user == null || user.UserId <= 0)
+                throw new UnauthorizedAccessException("Access denied.");
+
+            string role = user.GetRole();
+
+            if (role != "Admin" && role != "Receptionist")
+                throw new UnauthorizedAccessException("Access denied.");
+
+            DashboardData data = new DashboardData();
+
+            using (var connection = db.GetConnection())
+            {
+                connection.Open();
+
+                string accessSql = @"
+            SELECT COUNT(*)
+            FROM users
+            WHERE user_id = @userId
+              AND role = @role
+              AND status = 'Active';";
+
+                using (var accessCommand = new MySqlCommand(accessSql, connection))
+                {
+                    accessCommand.Parameters.AddWithValue("@userId", user.UserId);
+                    accessCommand.Parameters.AddWithValue("@role", role);
+
+                    if (Convert.ToInt32(accessCommand.ExecuteScalar()) != 1)
+                        throw new UnauthorizedAccessException("Account access denied.");
+                }
+
+                DateTime schoolDate = GetSchoolDateTime(connection);
+                DateTime firstMonth = new DateTime(
+                    schoolDate.Year, schoolDate.Month, 1).AddMonths(-5);
+
+                string sql = @"
+            SELECT
+                DATE_FORMAT(registration_date, '%Y-%m') AS month_key,
+                COUNT(*) AS registrations
+            FROM students
+            WHERE registration_date >= @startDate
+              AND registration_date < @endDate
+            GROUP BY DATE_FORMAT(registration_date, '%Y-%m')
+            ORDER BY month_key;";
+
+                using (var command = new MySqlCommand(sql, connection))
+                {
+                    command.Parameters.AddWithValue(
+                        "@startDate", firstMonth.Date);
+
+                    command.Parameters.AddWithValue(
+                        "@endDate", schoolDate.Date.AddDays(1));
+
+                    using (var reader = command.ExecuteReader())
+                    {
+                        var monthlyCounts =
+                            new Dictionary<string, int>();
+
+                        while (reader.Read())
+                        {
+                            monthlyCounts[reader["month_key"].ToString()] =
+                                Convert.ToInt32(reader["registrations"]);
+                        }
+
+                        for (int i = 0; i < 6; i++)
+                        {
+                            DateTime month = firstMonth.AddMonths(i);
+                            string key = month.ToString("yyyy-MM");
+
+                            data.MonthlyRegistrationChartData.Add(
+                                new MonthlyRegistrationData
+                                {
+                                    Month = month.ToString("MMM yyyy"),
+                                    Registrations = monthlyCounts.ContainsKey(key)
+                                        ? monthlyCounts[key]
+                                        : 0
+                                });
+                        }
+                    }
+                }
+            }
+
+            if (!ReferenceEquals(Session.CurrentUser, user))
+                throw new UnauthorizedAccessException(
+                    "Session changed. Please log in again.");
+
+            return data;
+        }
 
     }
 }

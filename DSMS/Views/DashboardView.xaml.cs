@@ -1,10 +1,15 @@
-﻿using System;
-using System.ComponentModel;
-using DSMS.Helpers;
+﻿using DSMS.Helpers;
 using DSMS.Models;
 using DSMS.Services;
+using LiveCharts;
+using LiveCharts.Wpf;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Linq;
 
 namespace DSMS.Views
 {
@@ -14,6 +19,7 @@ namespace DSMS.Views
 
         private readonly string currentRole;
 
+        private bool dashboardChartsLoaded;
 
         // Default Constructor for XAML Designer
 
@@ -52,6 +58,184 @@ namespace DSMS.Views
             LoadMyInstructorStatistics();
 
             LoadExaminationStatistics();
+
+            LoadUpcomingExams();
+
+            LoadDashboardCharts();
+        }
+
+
+        private void LoadDashboardCharts()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            if (dashboardChartsLoaded)
+                return;
+
+            if (currentRole != "Admin" &&
+                currentRole != "Receptionist")
+            {
+                pnlDashboardCharts.Visibility =
+                    Visibility.Collapsed;
+                return;
+            }
+
+            User user = Session.CurrentUser;
+
+            if (user == null || user.GetRole() != currentRole)
+            {
+                pnlDashboardCharts.Visibility =
+                    Visibility.Collapsed;
+                return;
+            }
+
+            try
+            {
+                DashboardService service =
+                    new DashboardService();
+
+                DashboardData enrollmentData =
+                    service.GetEnrollmentChartData();
+
+                DashboardData trainingData =
+                    service.GetTrainingProgressChartData();
+
+                DashboardData paymentData =
+                    service.GetPaymentChartData();
+
+                DashboardData monthlyData =
+                    service.GetMonthlyRegistrationChartData();
+
+                if (!object.ReferenceEquals(
+                    Session.CurrentUser, user))
+                {
+                    throw new UnauthorizedAccessException(
+                        "Session access has changed.");
+                }
+
+                LoadEnrollmentChart(enrollmentData);
+                LoadTrainingProgressChart(trainingData);
+                LoadPaymentChart(paymentData);
+                LoadMonthlyRegistrationChart(monthlyData);
+
+                pnlDashboardCharts.Visibility =
+                    Visibility.Visible;
+
+                dashboardChartsLoaded = true;
+            }
+            catch (Exception ex)
+            {
+                pnlDashboardCharts.Visibility =
+                    Visibility.Collapsed;
+
+                System.Diagnostics.Debug.WriteLine(
+                    "[Dashboard Charts] " + ex);
+
+                MessageBox.Show(
+                    "Unable to load dashboard charts.\n\n" +
+                    ex.Message,
+                    "Dashboard Charts",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+
+        private void LoadEnrollmentChart(DashboardData data)
+        {
+            chartEnrollment.Series = new SeriesCollection();
+
+            foreach (var point in data.EnrollmentChartData)
+            {
+                chartEnrollment.Series.Add(new PieSeries
+                {
+                    Title = point.Label,
+                    Values = new ChartValues<int> { point.Value },
+                    DataLabels = true
+                });
+            }
+        }
+
+        private void LoadTrainingProgressChart(DashboardData data)
+        {
+            chartTrainingProgress.Series = new SeriesCollection();
+
+            foreach (var point in data.TrainingProgressChartData)
+            {
+                chartTrainingProgress.Series.Add(new PieSeries
+                {
+                    Title = point.Label,
+                    Values = new ChartValues<int> { point.Value },
+                    DataLabels = true
+                });
+            }
+        }
+
+
+        private void LoadPaymentChart(DashboardData data)
+        {
+            chartPayment.Series = new SeriesCollection();
+
+            foreach (var point in data.PaymentChartData)
+            {
+                if (point.Value <= 0)
+                    continue;
+
+                chartPayment.Series.Add(new PieSeries
+                {
+                    Title = point.Label,
+                    Values = new ChartValues<int> { point.Value },
+                    DataLabels = true
+                });
+            }
+        }
+
+
+
+        private void LoadMonthlyRegistrationChart(DashboardData data)
+        {
+            var values = new ChartValues<int>();
+            var labels = new List<string>();
+
+            foreach (var item in data.MonthlyRegistrationChartData)
+            {
+                values.Add(item.Registrations);
+                labels.Add(item.Month);
+            }
+
+            chartMonthlyRegistrations.Series = new SeriesCollection
+    {
+        new ColumnSeries
+        {
+            Title = "Registrations",
+            Values = values,
+            DataLabels = true,
+            Fill = Brushes.Goldenrod
+        }
+    };
+
+            chartMonthlyRegistrations.AxisX.Clear();
+            chartMonthlyRegistrations.AxisX.Add(
+                new LiveCharts.Wpf.Axis
+                {
+                    Labels = labels,
+                    LabelsRotation = 0,
+                    FontSize = 10,
+                    Separator = new LiveCharts.Wpf.Separator
+                    {
+                        Step = 1
+                    }
+                });
+
+            chartMonthlyRegistrations.AxisY.Clear();
+            chartMonthlyRegistrations.AxisY.Add(
+                new LiveCharts.Wpf.Axis
+                {
+                    Title = "Students",
+                    MinValue = 0,
+                    FontSize = 10
+                });
         }
 
 
@@ -601,6 +785,47 @@ namespace DSMS.Views
                 DashboardData data =
                     service.GetMyInstructorStatistics();
 
+                // Show Next Lesson Card for Instructor
+                pnlNextLesson.Visibility = Visibility.Visible;
+
+                var nextLesson = data.TodaySchedule
+                    .Where(b =>
+                        b.Status == "Scheduled" &&
+                        b.BookingDate.Date.Add(b.StartTime)
+                            > data.SchoolDateTime)
+                    .OrderBy(b =>
+                        b.BookingDate.Date.Add(b.StartTime))
+                    .FirstOrDefault();
+
+                if (nextLesson != null)
+                {
+                    txtNextLessonTime.Text =
+                        nextLesson.StartTime.ToString(@"hh\:mm");
+
+                    txtNextLessonStudent.Text =
+                        nextLesson.StudentName;
+
+                    txtNextLessonType.Text =
+                        nextLesson.LessonType;
+
+                    txtNextLessonStatus.Text =
+                        nextLesson.Status;
+                }
+                else
+                {
+                    txtNextLessonTime.Text =
+                        "No more lessons today";
+
+                    txtNextLessonStudent.Text =
+                        "You're all caught up!";
+
+                    txtNextLessonType.Text =
+                        "No upcoming scheduled lessons.";
+
+                    txtNextLessonStatus.Text =
+                        "No upcoming lessons";
+                }
+
                 value1.Text =
                     data.MyStudents.ToString("D2");
 
@@ -821,6 +1046,80 @@ namespace DSMS.Views
                     NavigationRequested(
                         button.Tag.ToString());
                 }
+            }
+        }
+
+
+        private void LoadUpcomingExams()
+        {
+            if (DesignerProperties.GetIsInDesignMode(this))
+                return;
+
+            dgUpcomingExams.ItemsSource = null;
+
+            txtNoUpcomingExams.Visibility = Visibility.Collapsed;
+
+            User user = Session.CurrentUser;
+
+            if (user == null || user.GetRole() != currentRole)
+            {
+                txtDataStatus.Text = "Examination data unavailable";
+                return;
+            }
+
+            try
+            {
+                ExaminationService service =
+                    new ExaminationService();
+
+                DateTime databaseNow;
+
+                var accessibleEnrollmentIds =
+                    service.GetAccessibleEnrollmentIds(out databaseNow);
+
+                List<Examination> examinations =
+                    service.GetAllExaminations();
+
+                if (!object.ReferenceEquals(
+                        Session.CurrentUser, user) ||
+                    user.GetRole() != currentRole)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Session changed while loading examinations.");
+                }
+
+                List<Examination> upcomingExams =
+                    examinations
+                        .Where(exam =>
+                            exam.Status == "Scheduled" &&
+                            accessibleEnrollmentIds.Contains(
+                                exam.EnrollmentId) &&
+                            exam.ExamDate.Date.Add(exam.ExamTime) >
+                                databaseNow)
+                        .OrderBy(exam => exam.ExamDate)
+                        .ThenBy(exam => exam.ExamTime)
+                        .Take(4)
+                        .ToList();
+
+                dgUpcomingExams.ItemsSource = upcomingExams;
+
+                txtNoUpcomingExams.Visibility =
+                    upcomingExams.Count == 0
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+
+            }
+            catch (Exception ex)
+            {
+                dgUpcomingExams.ItemsSource = null;
+
+                txtNoUpcomingExams.Visibility = Visibility.Collapsed;
+
+                System.Diagnostics.Debug.WriteLine(
+                    "Upcoming Exams Error: " + ex);
+
+                txtDataStatus.Text =
+                    "Upcoming examinations unavailable";
             }
         }
 

@@ -103,6 +103,11 @@
                     <TextBlock Text="Lesson Bookings" FontSize="27" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
                     <TextBlock Text="Plan theory and practical driving lessons." Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
+
+
+
+
+
             </DockPanel>
             <UniformGrid Columns="4" Margin="0,0,0,17">
                 <Border CornerRadius="14" Background="{StaticResource Yellow}" Padding="12" Margin="0,0,5,0">
@@ -218,6 +223,65 @@ SelectionChanged="BookingSelection_Changed">
                         </WrapPanel>
                         <TextBlock x:Name="txtResults" Text="0 booking records" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="11"/>
                     </DockPanel>
+                </StackPanel>
+            </Border>
+            <Border x:Name="AttendanceEditor"
+        Visibility="Collapsed"
+        BorderBrush="#E4E4E7"
+        BorderThickness="1"
+        CornerRadius="14"
+        Padding="15"
+        Margin="0,14,0,0">
+
+                <StackPanel>
+                    <TextBlock Text="Update Lesson Attendance"
+                   FontSize="19"
+                   FontWeight="SemiBold"
+                   Foreground="#25282C"/>
+
+                    <TextBlock x:Name="txtAttendanceBooking"
+                   Text="Select a booking to update attendance."
+                   Foreground="#71717A"
+                   Margin="0,5,0,8"
+                   TextWrapping="Wrap"/>
+
+                    <TextBlock Text="Attendance Status"
+                   Style="{StaticResource FieldLabel}"/>
+
+                    <ComboBox x:Name="cmbAttendanceStatus"
+                                  SelectionChanged="AttendanceStatus_Changed">
+                        <ComboBoxItem Content="Completed"/>
+                        <ComboBoxItem Content="Absent"/>
+                    </ComboBox>
+
+                    <TextBlock Text="Skill Rating (Required for Completed)"
+                   Style="{StaticResource FieldLabel}"/>
+
+                    <ComboBox x:Name="cmbSkillRating" IsEnabled="False">
+                        <ComboBoxItem Content="Excellent"/>
+                        <ComboBoxItem Content="Good"/>
+                        <ComboBoxItem Content="Needs Improvement"/>
+                    </ComboBox>
+
+                    <TextBlock Text="Feedback (Optional)"
+                   Style="{StaticResource FieldLabel}"/>
+
+                    <TextBox x:Name="txtAttendanceFeedback"
+                 Height="75"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 VerticalContentAlignment="Top"
+                 Padding="8"/>
+
+                    <WrapPanel HorizontalAlignment="Right"
+                                   Margin="0,14,0,0">
+                        <Button x:Name="btnSaveAttendance"
+                                    Content="Save Attendance"
+                                    Style="{StaticResource Action}"
+                                    Background="#FACC15"
+                                    Click="SaveAttendance_Click"
+                                    IsEnabled="False"/>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
             <Border x:Name="Editor" Visibility="Collapsed" BorderBrush="#E4E4E7" BorderThickness="1" CornerRadius="14" Padding="15" Margin="0,14,0,0">
@@ -368,3 +432,5 @@ SelectionChanged="BookingSelection_Changed">
         </StackPanel>
     </ScrollViewer>
 </UserControl>
+
+

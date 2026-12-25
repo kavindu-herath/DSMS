@@ -1,4 +1,9 @@
-﻿using System;
+﻿using DSMS.Helpers;
+using DSMS.Models;
+using DSMS.Services;
+using Microsoft.Win32;
+using MySql.Data.MySqlClient;
+using System;
 using System.ComponentModel;
 using System.Data;
 using System.Globalization;
@@ -8,16 +13,12 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
-using DSMS.Helpers;
-using DSMS.Models;
-using DSMS.Services;
-using Microsoft.Win32;
-using MySql.Data.MySqlClient;
 
 namespace DSMS.Views
 {
@@ -266,8 +267,17 @@ namespace DSMS.Views
 
         private void FormatColumn(object sender, DataGridAutoGeneratingColumnEventArgs e)
         {
+            // Show enrollment/booking status as a compact colored badge.
+            if (string.Equals(e.PropertyName, "Status", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(e.PropertyName, "Enrollment status", StringComparison.OrdinalIgnoreCase))
+            {
+                e.Column = CreateStatusBadgeColumn(e.PropertyName, e.Column.Header);
+                return;
+            }
+
             var column = e.Column as DataGridTextColumn;
             if (column == null) return;
+
             // DataRowView column names contain spaces; use indexer binding.
             var binding = new Binding("[" + e.PropertyName + "]");
             binding.Mode = BindingMode.OneWay;
@@ -276,6 +286,104 @@ namespace DSMS.Views
             if (e.PropertyType == typeof(TimeSpan)) binding.StringFormat = @"hh\:mm\:ss";
             if (e.PropertyType == typeof(decimal)) binding.StringFormat = "0.00";
             column.Binding = binding;
+
+            // Distribute generated columns across the full table width.
+            // Wider weights are assigned to descriptive text columns.
+            column.Width = new DataGridLength(ColumnWeight(e.PropertyName), DataGridLengthUnitType.Star);
+            column.MinWidth = 75;
+            column.IsReadOnly = true;
+
+            // Keep names left-aligned for readability; IDs, dates and other
+            // compact values remain centered like the approved table layout.
+            bool leftAlign = e.PropertyName.IndexOf("Student", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             e.PropertyName.IndexOf("Instructor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             e.PropertyName.IndexOf("Name", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             e.PropertyName.IndexOf("Package", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            var cellTextStyle = new Style(typeof(TextBlock));
+            cellTextStyle.Setters.Add(
+                new Setter(TextBlock.TextAlignmentProperty, leftAlign ? TextAlignment.Left : TextAlignment.Center));
+            cellTextStyle.Setters.Add(
+                new Setter(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch));
+            cellTextStyle.Setters.Add(
+                new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center));
+            cellTextStyle.Setters.Add(
+                new Setter(FrameworkElement.MarginProperty, new Thickness(12, 0, 12, 0)));
+            column.ElementStyle = cellTextStyle;
+            column.HeaderStyle = CreateReportHeaderStyle(leftAlign ? HorizontalAlignment.Left : HorizontalAlignment.Center);
+        }
+
+        private static DataGridTemplateColumn CreateStatusBadgeColumn(string propertyName, object header)
+        {
+            string path = "[" + propertyName + "]";
+
+            var badge = new FrameworkElementFactory(typeof(Border));
+            badge.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+            badge.SetValue(Border.PaddingProperty, new Thickness(12, 4, 12, 4));
+            badge.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            badge.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            badge.SetValue(FrameworkElement.MinWidthProperty, 68.0);
+
+            var text = new FrameworkElementFactory(typeof(TextBlock));
+            text.SetBinding(TextBlock.TextProperty, new Binding(path) { Mode = BindingMode.OneWay });
+            text.SetValue(TextBlock.FontSizeProperty, 11.0);
+            text.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+            text.SetValue(TextBlock.TextAlignmentProperty, TextAlignment.Center);
+            text.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+
+            var textStyle = new Style(typeof(TextBlock));
+            textStyle.Setters.Add(new Setter(TextBlock.ForegroundProperty,
+                new SolidColorBrush(Color.FromRgb(75, 85, 99))));
+            var activeText = new DataTrigger { Binding = new Binding(path), Value = "Active" };
+            activeText.Setters.Add(new Setter(TextBlock.ForegroundProperty,
+                new SolidColorBrush(Color.FromRgb(31, 122, 68))));
+            textStyle.Triggers.Add(activeText);
+            var inactiveText = new DataTrigger { Binding = new Binding(path), Value = "Inactive" };
+            inactiveText.Setters.Add(new Setter(TextBlock.ForegroundProperty,
+                new SolidColorBrush(Color.FromRgb(190, 55, 49))));
+            textStyle.Triggers.Add(inactiveText);
+            text.SetValue(FrameworkElement.StyleProperty, textStyle);
+            badge.AppendChild(text);
+
+            var badgeStyle = new Style(typeof(Border));
+            badgeStyle.Setters.Add(new Setter(Border.BackgroundProperty,
+                new SolidColorBrush(Color.FromRgb(239, 241, 245))));
+            var activeBackground = new DataTrigger { Binding = new Binding(path), Value = "Active" };
+            activeBackground.Setters.Add(new Setter(Border.BackgroundProperty,
+                new SolidColorBrush(Color.FromRgb(229, 245, 235))));
+            badgeStyle.Triggers.Add(activeBackground);
+            var inactiveBackground = new DataTrigger { Binding = new Binding(path), Value = "Inactive" };
+            inactiveBackground.Setters.Add(new Setter(Border.BackgroundProperty,
+                new SolidColorBrush(Color.FromRgb(253, 233, 232))));
+            badgeStyle.Triggers.Add(inactiveBackground);
+            badge.SetValue(FrameworkElement.StyleProperty, badgeStyle);
+
+            var template = new DataTemplate { VisualTree = badge };
+            return new DataGridTemplateColumn
+            {
+                Header = header,
+                Width = new DataGridLength(ColumnWeight(propertyName), DataGridLengthUnitType.Star),
+                MinWidth = 75,
+                IsReadOnly = true,
+                CellTemplate = template,
+                HeaderStyle = CreateReportHeaderStyle(HorizontalAlignment.Center)
+            };
+        }
+
+        private static Style CreateReportHeaderStyle(HorizontalAlignment alignment)
+        {
+            var style = new Style(typeof(DataGridColumnHeader));
+            style.Setters.Add(new Setter(Control.BackgroundProperty,
+                new SolidColorBrush(Color.FromRgb(37, 40, 48))));
+            style.Setters.Add(new Setter(Control.ForegroundProperty, Brushes.White));
+            style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+            style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12, 12, 12, 12)));
+            style.Setters.Add(new Setter(Control.FontFamilyProperty, new FontFamily("Segoe UI")));
+            style.Setters.Add(new Setter(Control.FontSizeProperty, 11.0));
+            style.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
+            style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, alignment));
+            style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty, VerticalAlignment.Center));
+            return style;
         }
 
         private void Render()
@@ -519,10 +627,14 @@ namespace DSMS.Views
 
         private static double ColumnWeight(string name)
         {
-            if (name == "Student" || name == "Instructor" || name == "Package") return 1.8;
-            if (name.Contains("LKR") || name.Contains("status") || name == "Registration") return 1.25;
-            if (name.EndsWith(" ID", StringComparison.Ordinal) || name == "Attempt") return 0.75;
-            return 1.0;
+            // Keep generated report columns balanced and avoid excessive gaps.
+            // IDs remain compact, descriptive names receive moderate extra space,
+            // and dates/status/amounts use a consistent medium width.
+            if (name.EndsWith(" ID", StringComparison.Ordinal) || name == "Attempt") return 0.8;
+            if (name == "Student" || name == "Instructor" || name == "Package") return 1.3;
+            if (name.Contains("LKR") || name == "Status" || name == "status" ||
+                name == "Registration" || name == "Registered") return 1.0;
+            return 0.9;
         }
 
         private static TextBlock PrintText(string text, double size, bool bold)
